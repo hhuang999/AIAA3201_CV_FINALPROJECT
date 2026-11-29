@@ -126,3 +126,30 @@ decoding were checked. The archived A40 run remains the source of the report's
 video numbers. This round did not train a model, rerun backbone inference, or
 rescore the NYU test split. The public repository and the submission package
 carry the same excerpt-only AI-use record.
+
+14. Figure 1 redesign and official CVPR camera-ready restoration (29 November):
+"Please redesign Figure 1 (figures/geocalib_pipeline.tex)" / "audit and restore
+our LaTeX report ... strictly to the unmodified official CVPR Camera-Ready
+template ... adjusting figure sizes first ... STOP editing as soon as it fits."
+
+Codex redesigned the TikZ pipeline from the supplied brief, then restored the
+official CVPR 2026 camera-ready defaults at the user's explicit request.
+cvpr.sty and ieeenat_fullname.bst are byte-identical to the official author kit
+at commit 12909ae437f6dbc7435069cfdb4ca44c18e6a02f. Custom line spreading,
+paragraph line-fitting, float/caption spacing, and reference leading were
+removed. The paper uses the official 10-point body with 12-point leading,
+unchanged margins, and the official small bibliography. Figure sizes and
+internal panel padding were adjusted while retaining the saved evidence,
+labels and font sizes; Figure 1's caption retains the RGB-only/no-K_true scope
+and the separate stereo/video benchmarks. The only prose-word deletion is
+"project" from the redundant Claude Code reference note "earlier project
+stages". All body prose, numbers, citations, experimental conclusions and
+underlying evidence remain unchanged.
+
+The final layout is eight main-text pages plus one reference page. Normal
+pdfLaTeX compilation and a separate diagnostic with zero overfull-box warning
+tolerance give the same rendered pages. Changed figure pages and pages 8-9
+were checked at 300 DPI. Layout editing stopped after the clean 8+1 fit.
+The report source, final PDF and Canvas package are synchronized with this
+AI-use record. This round did not fit models, perform backbone inference,
+rescore test data or generate new videos. Ordinary commits preserve history.
