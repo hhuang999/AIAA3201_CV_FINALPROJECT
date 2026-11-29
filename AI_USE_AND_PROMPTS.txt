@@ -171,3 +171,35 @@ page. Their figures and captions, the report prose and the experimental evidence
 are unchanged. The page-2 diagram was verified at 300 DPI and the strict build
 reported zero overfull boxes. The report PDF, LaTeX source, and Canvas package
 use the same revision. The Canvas results videos were preserved byte for byte.
+
+16. Figure aspect-ratio audit and final pagination (29 November):
+"Please fix the figure aspect-ratio regressions and Table 2 caption placement
+... preserving the new Figure 1 and 100% unmodified official CVPR ... STOP
+prose trimming immediately as soon as the report fits ... 8 main pages + 1
+reference page."
+
+Gemini supplied the audit checklist and eight exact prose replacements. Codex
+compared the source and PDFs with revision cb41bf6. Figures 2, 6 and 7 had been
+regenerated on shorter canvases, reducing the visual panels. Their original
+PDF/PNG assets and rendering functions were restored from cb41bf6. Table 2's
+caption was already above the table and Figure 5 had no clipping, so both
+were retained. The restored original pipeline with the neutral/pastel palette
+from cda849c was preserved byte for byte and checked pixel for pixel.
+
+After restoring the figures, the report exceeded eight main pages. Codex
+applied Gemini's Tier 1 items 1-5 and Tier 2 items 6-8 in that order, compiling
+after every item. All citation, reference and URL keys were preserved. These
+supplied trims alone left the AI disclosure on a ninth main page. Including
+Figures 2, 6 and 7 proportionally at 90% of text width, with no change to
+their asset aspect ratios or canvas dimensions, produced eight main pages
+plus one references page. Prose and layout editing then stopped.
+
+The official CVPR style, main preamble, margins, font sizes and line spacing
+were unchanged. All four result tables and frozen evidence remained identical.
+All nine pages were rendered, including 300-DPI inspection of pages 2, 3, 5,
+7 and 8. Figure 6's four rightmost AbsRel values and Figure 7's labels and
+ticks are complete. Normal and strict zero-tolerance diagnostic builds gave
+zero overfull boxes. All 98 Linux project tests passed. No new model fitting,
+backbone inference, test evaluation or video generation was performed.
+The same disclosure is included in Overleaf, public GitHub and the delivery
+packages. Ordinary commits retain the previous revisions.
