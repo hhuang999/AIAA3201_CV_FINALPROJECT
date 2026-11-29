@@ -153,3 +153,21 @@ were checked at 300 DPI. Layout editing stopped after the clean 8+1 fit.
 The report source, final PDF and Canvas package are synchronized with this
 AI-use record. This round did not fit models, perform backbone inference,
 rescore test data or generate new videos. Ordinary commits preserve history.
+
+15. Transformer-style Figure 1 redesign (29 November):
+"Please redesign Figure 1 (`figures/geocalib_pipeline.tex`) into a publication-grade,
+high-contrast visual architecture ... compile, inspect, and sync all deliverables."
+
+Codex redrew the TikZ pipeline using the supplied 14-color palette. Solid paths
+show frozen UniDepthV2 ViT-S features, the three calibration branches and their
+bounded fusion. Dotted embedding and positional-encoding insets and the N-times
+markers are identified as Transformer schematic notation. A separate dashed
+arrow shows the training protocol. The full-width vector diagram measures
+4.21 cm high.
+
+With the official CVPR 2026 template and line spacing, moving the declarations
+for Figures 3, 4 and 6 earlier restored the eight main pages and one references
+page. Their figures and captions, the report prose and the experimental evidence
+are unchanged. The page-2 diagram was verified at 300 DPI and the strict build
+reported zero overfull boxes. The report PDF, LaTeX source, and Canvas package
+use the same revision. The Canvas results videos were preserved byte for byte.
