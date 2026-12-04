@@ -87,3 +87,56 @@ def test_tables_only_generation_never_opens_dataset_or_prediction_cache(tmp_path
     assert len(paths) == 6
     assert len(called) == 6
     assert all(path.is_file() for path in paths)
+
+
+def test_archived_figure_repair_rejects_unverified_source(tmp_path):
+    import runpy
+    repair = runpy.run_path(str(ROOT / "scripts/repair_archived_figure_labels.py"))["repair"]
+    source = tmp_path / "wrong.png"
+    source.write_bytes(b"not the archived figure")
+    with pytest.raises(ValueError, match="Source SHA-256"):
+        repair(source, tmp_path / "output.png")
+    assert not (tmp_path / "output.png").exists()
+
+
+def test_archived_figure_repair_preserves_all_non_annotation_pixels():
+    import runpy
+    code = runpy.run_path(str(ROOT / "scripts/repair_archived_figure_labels.py"))
+    width, height = code["SOURCE_WH"]
+    source = np.full((height, width, 4), 255, dtype=np.uint8)
+    source[148:3157, 28:622, :3] = [25, 70, 140]
+    output = code["_compose"](source)
+    x0, y0, x1, y1 = code["TITLE_RECT"]
+    mask = np.ones((height, width), dtype=bool)
+    mask[y0:y1, x0:x1] = False
+    assert np.array_equal(source[mask], output[:height][mask])
+    assert output.shape == (height+code["ADDED_HEIGHT"], width, 4)
+
+
+@pytest.mark.parametrize("frame", [0, 35, 69])
+def test_archived_application_footer_repair_preserves_panels(frame, tmp_path):
+    import runpy
+    code = runpy.run_path(str(ROOT / "scripts/repair_archived_video_footers.py"))
+    source = np.full((424, 1920, 3), 245, dtype=np.uint8)
+    source[36:396] = [25, 70, 140]
+    output = code["_compose"](source, frame)
+    assert output.shape == source.shape
+    assert np.array_equal(output[:396], source[:396])
+    assert not np.array_equal(output[396:], source[396:])
+    invalid = tmp_path / "wrong.png"
+    invalid.write_bytes(b"not the archived frame")
+    with pytest.raises(ValueError, match="Source SHA-256"):
+        code["repair"](invalid, tmp_path / "output.png", frame)
+    assert not (tmp_path / "output.png").exists()
+
+
+def test_archived_application_footer_uses_current_generator_wording():
+    import ast
+    import runpy
+    code = runpy.run_path(str(ROOT / "scripts/repair_archived_video_footers.py"))
+    tree = ast.parse((ROOT / "depthlab/render_video.py").read_text(encoding="utf-8"))
+    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                    and node.name == "labeled_panels")
+    constants = {node.value for node in ast.walk(function)
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    assert code["SCOPE"] in constants

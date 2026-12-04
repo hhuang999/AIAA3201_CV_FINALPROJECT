@@ -1,21 +1,16 @@
 {
   "schema": "aiaa3201_project_manifest",
-  "file_count": 129,
+  "file_count": 134,
   "files": [
     {
       "path": ".github/workflows/verify.yml",
-      "bytes": 1513,
-      "sha256": "17abc7db57f4732d95d9c290cc987c5ceedddbc89879f116c920b8b4c58df878"
+      "bytes": 1760,
+      "sha256": "fbf1ebc0bf9847afbad67fb5820be3c0b08a7997129656f072abaf78c1c0ecf6"
     },
     {
       "path": "AI_USE_AND_PROMPTS.txt",
       "bytes": 16272,
       "sha256": "acd8dc7f6238440d8a932b5c22aea2da538bb9039312e6aa04d0511fed5bfa7d"
-    },
-    {
-      "path": "README.md",
-      "bytes": 14867,
-      "sha256": "fb3de31a3fb3d10438cae88a1165cebd8f5aa271fa942cb18746673693af930a"
     },
     {
       "path": "depthlab/__init__.py",
@@ -48,6 +43,11 @@
       "sha256": "ebe578be78e7912df4aaa0334fa192c104362b4c7dfec6bd17265643501b77fe"
     },
     {
+      "path": "depthlab/geocalib_cv_report.py",
+      "bytes": 17736,
+      "sha256": "6a1bf7c753fdef76c7cf482d9b14173af3e054cc722d830d1b72dfdc286ee6ec"
+    },
+    {
       "path": "depthlab/geocalib_diagnose.py",
       "bytes": 42037,
       "sha256": "bf97166a1731baf10fee7ebc3ce3dd663c428db9abb6b00fb3d2fd0483b07dc2"
@@ -59,8 +59,8 @@
     },
     {
       "path": "depthlab/geocalib_figures.py",
-      "bytes": 51288,
-      "sha256": "67bbe00f11031d07d421f5408506a7ebc7ebdadae1033c88a85a10d80c953b28"
+      "bytes": 51513,
+      "sha256": "35d29e8fef7f4904b1a97424ac8c1114682e6f83937f944b5fda688b07a02f35"
     },
     {
       "path": "depthlab/geocalib_io.py",
@@ -69,8 +69,8 @@
     },
     {
       "path": "depthlab/geocalib_model.py",
-      "bytes": 108773,
-      "sha256": "acab8dcbed82f657cc20b61565fccbf8fd9fa6a78a8b68af79ebac4b824c47e7"
+      "bytes": 108875,
+      "sha256": "a44bbd93999dbf5364ade7d7dd188d3e43c1cfbeb42afa84bd948a329c8c5ec8"
     },
     {
       "path": "depthlab/geocalib_posthoc.py",
@@ -124,13 +124,18 @@
     },
     {
       "path": "docs/PART3_GEOCALIB.md",
-      "bytes": 25267,
-      "sha256": "41a9a7ab4f5149ff6287490bb62874a70ea068ff9a93805eae592f241c4a9f31"
+      "bytes": 25491,
+      "sha256": "00f7843a81d723b892bc95dca14f913ed2e7588754e4083b68d80f972fc93d96"
     },
     {
       "path": "docs/REPRODUCTION.md",
-      "bytes": 13098,
-      "sha256": "7750c38ed458b406662a6c793b3c66d2cd9786188fb12bd5962ac7b3cac52726"
+      "bytes": 13788,
+      "sha256": "deda355b002c1d73ebd1155809bbb55a0063956c581dc31e0ee4307a3d75443b"
+    },
+    {
+      "path": "README.md",
+      "bytes": 14867,
+      "sha256": "fb3de31a3fb3d10438cae88a1165cebd8f5aa271fa942cb18746673693af930a"
     },
     {
       "path": "requirements-linux-cu128.lock.txt",
@@ -554,8 +559,18 @@
     },
     {
       "path": "scripts/audit_saved_results.py",
-      "bytes": 892,
-      "sha256": "7957bdbf7536cb4ce44816baaa3362d17e085f0929972f9ec9872bc29b9c20c8"
+      "bytes": 3409,
+      "sha256": "0c35d95ed00416e5de09b323ae11e9c4c9f7a5afb8063cc50962ce4e0b82ef98"
+    },
+    {
+      "path": "scripts/repair_archived_figure_labels.py",
+      "bytes": 5399,
+      "sha256": "eefe21e4c7ad6f457db4d6989aa8f9a31509f4168d50ee550c3d8c00675796cc"
+    },
+    {
+      "path": "scripts/repair_archived_video_footers.py",
+      "bytes": 4099,
+      "sha256": "1b31b7a5d70417a189f872181f749f2f376cdc1f008d5e52326b0d1a564e41f0"
     },
     {
       "path": "scripts/run_baselines.sh",
@@ -578,14 +593,24 @@
       "sha256": "4d3ead819da329841fe901258ee03130444fc431e2228047ba78a2080517c47b"
     },
     {
+      "path": "tests/test_audit_cv_report.py",
+      "bytes": 7172,
+      "sha256": "cbb847ce0c04978f71f95ee614ebfad52f908843e12d5debe13dc2d1bdfc536f"
+    },
+    {
       "path": "tests/test_audit_figures.py",
-      "bytes": 4394,
-      "sha256": "db3ca43247020f2ae8fd81d90f58f5c0804126cb60fd87f162bf567d29597e01"
+      "bytes": 6801,
+      "sha256": "c02e1ca6b29dfa4bb7ba723b6bcbd8e0f44a99893d8fbd1a2a83b41368fb0793"
     },
     {
       "path": "tests/test_audit_model.py",
-      "bytes": 7003,
-      "sha256": "5689de09f9d26a9c67d771ff7b30f0981b975490fa077bb3b4998001f9ac5e97"
+      "bytes": 8245,
+      "sha256": "a42713e69f573af9f3e83e64b78a9d076d5612e59eeac1df95a1c7fc8803c438"
+    },
+    {
+      "path": "tests/test_audit_orchestration.py",
+      "bytes": 5751,
+      "sha256": "e9edb34915908704871692113ab306ceb7ea8520844e46a2aaaf13a57f53345c"
     },
     {
       "path": "tests/test_audit_reproduction.py",

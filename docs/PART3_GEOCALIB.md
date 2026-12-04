@@ -33,7 +33,7 @@ Using 5-fold OOF predictions on the `795` training images (`raw` `0.117945 / 0.4
 
 ## 2. `GeoCalib-3D` Architecture & 26-Candidate Scene-CV Ablation (`N=795` Train)
 
-[`depthlab/geocalib_model.py`](../depthlab/geocalib_model.py) implements the structured candidates in the historical `26`-candidate study across 4 design axes. The archived `monotone_spline` control optimizes **RMSE only plus smoothness**, whereas the joint geometric/semantic heads use normalized multi-metric losses. Its accuracy is an RMSE-oriented reference, not a matched-loss ablation of all additional features. The packaged default CV entrypoint is a canonical-seed rerun; historical four-seed and learning-curve tables are separately identified in the [reproduction guide](REPRODUCTION.md).
+[`depthlab/geocalib_model.py`](../depthlab/geocalib_model.py) implements the structured candidates in the historical `26`-candidate study across 4 design axes. The archived `monotone_spline` control optimizes **RMSE only plus smoothness**, whereas the joint geometric/semantic heads use normalized multi-metric losses. Its accuracy is an RMSE-oriented reference, not a matched-loss ablation of all additional features. The CV entrypoint now runs all four seeds and training-scene learning curves by default, exporting all six OOF tables. Fresh recomputation and historical frozen evidence are distinguished in the [reproduction guide](REPRODUCTION.md).
 
 - **Pure-Geometry & Alternative Parametrizations (`geo_free_left_focal .. geo_conf_ctrl`)**:
   - Quantile knots + Huber loss (`geo_qknots_robust`: `0.092372`) and inverse residual (`geo_inv_residual`: `0.092567`) match or marginally edge `geo_focal_3d` (`0.092502`); rational depth (`0.093340`) and confidence stats (`0.093351`) degrade OOF.
@@ -148,7 +148,7 @@ The archived spline was timed in NumPy while the joint heads use four-thread Tor
 - [fig2_ablation_and_ci.png](../results/figures/part3_geocalib/fig2_ablation_and_ci.png) — Self-contained OOF vs held-out test progression and 10,000-replicate scene-bootstrap 95% CIs vs `geo_focal_3d`.
 - [fig3_mechanism_and_spatial_bias.png](../results/figures/part3_geocalib/fig3_mechanism_and_spatial_bias.png) — Left-tail focal bimodality resolution (`#839/#832/#326` vs `#1150/#1151`) and `12 x 16` spatial log-bias heatmaps.
 - [fig4_depth_bins_learning_curve_pareto.png](../results/figures/part3_geocalib/fig4_depth_bins_learning_curve_pareto.png) — 5-depth-bin test bars, training-only sample-efficiency curve (`10% -> 100%`), and recorded-configuration accuracy–latency frontier (mixed postprocessing backends).
-- [fig5_qualitative_and_failure_cases.png](../results/figures/part3_geocalib/fig5_qualitative_and_failure_cases.png) — Qualitative comparison across left-tail false alarms (`#839/#832/#326`), wide-FoV collapse (`#1151`), and worst regression (`#167`).
+- [fig5_qualitative_and_failure_cases.png](../results/figures/part3_geocalib/fig5_qualitative_and_failure_cases.png) — Qualitative comparison across left-tail false alarms (`#839/#832/#326`), wide-FoV collapse (`#1151`), and worst regression (`#167`). The display-only audit correction fixes the first case label and adds the original GT color scale while preserving every image-panel pixel; it does not rerun predictions.
 
 ```bash
 # Linux

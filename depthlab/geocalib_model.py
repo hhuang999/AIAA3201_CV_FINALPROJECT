@@ -2249,6 +2249,9 @@ def freeze_full_training_models(
     output_path: Path,
 ) -> dict[str, Any]:
     """Fit all locked baseline, geometric, semantic, and flip-TTA models on all 795 training images."""
+    output_path = Path(output_path)
+    if output_path.exists():
+        raise FileExistsError("Use a new frozen-model output path; existing parameters are preserved")
     torch.set_num_threads(2)
     cache = load_geocalib_cache(orig_pred_dir, aux_dir, flip_dir, data_root, allowed_split="train", compute_hashes=True, verify_scenes=True)
     train_ids = cache.train_ids
@@ -2331,8 +2334,9 @@ def freeze_full_training_models(
         "source_sha256": src_hashes,
         "models": {k: locked_models[k] for k in LOCKED_EVAL_ORDER},
     }
+    validate_frozen_geocalib(payload)
     write_json_lf(output_path, payload)
-    return validate_frozen_geocalib(payload)
+    return payload
 
 
 def run_cv_study(
@@ -2341,72 +2345,53 @@ def run_cv_study(
     aux_dir: Path,
     flip_dir: Path,
     output_dir: Path,
+    seeds: tuple[int, ...] = MULTI_SEEDS,
+    learning_curves: bool = True,
 ) -> dict[str, Any]:
-    """Run training-only 5-fold scene-CV across all 26 candidates + 4-seed stability."""
+    """Reconstruct training-only CV tables; never replace the historical frozen fit."""
+    from .geocalib_cv_report import TABLE_COLUMNS, write_cv_report
     torch.set_num_threads(2)
     output_dir = Path(output_dir)
+    if any((output_dir / name).exists() for name in [*TABLE_COLUMNS, "cv_selection_report.json"]):
+        raise FileExistsError("Use a fresh CV output directory")
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("Provide distinct CV seeds")
     output_dir.mkdir(parents=True, exist_ok=True)
     cache = load_geocalib_cache(orig_pred_dir, aux_dir, flip_dir, data_root, allowed_split="train", compute_hashes=False)
     train_ids = cache.train_ids
     specs = build_candidate_specs()
-    spec_by_name = {s.name: s for s in specs}
-
+    complexity_map: dict[str, tuple[int, float]] = {}
+    per_seed = {}
+    curves = []
     with open_nyu(data_root) as handle:
         scenes = scene_names(handle)[train_ids]
         bundle = prepare_full_bundle(handle, cache, train_ids, is_train=True)
-        complexity_map: dict[str, tuple[int, float]] = {}
-        scores_canon, names_canon, fold_ids = evaluate_cv_for_seed(
-            handle, bundle, scenes, specs, seed=SEED, max_iter=75, complexity_out=complexity_map
-        )
-
-    geo_idx = names_canon.index(PRIMARY_GEO_METHOD)
-    mean_scores = scores_canon.mean(axis=0)
-    _, lo_g, hi_g = _scene_bootstrap_vs_ref(scores_canon, geo_idx, scenes)
-    direction_vec = np.array([-1.0, -1.0, 1.0])
-    rows = []
-    for col, cand in enumerate(names_canon):
-        sp_obj = spec_by_name.get(cand)
-        track = sp_obj.track if sp_obj is not None else "single_pass"
-        raw_p, eff_dof = complexity_map[cand]
-        gains_g = (mean_scores[col] - mean_scores[geo_idx]) * direction_vec
-        all5 = bool(
-            np.all(
-                [
-                    ((scores_canon[fold_ids == f, col].mean(axis=0) - scores_canon[fold_ids == f, geo_idx].mean(axis=0)) * direction_vec) > 0
-                    for f in range(5)
-                ]
+        for seed in seeds:
+            scores, names, fold_ids = evaluate_cv_for_seed(
+                handle, bundle, scenes, specs, seed=seed, max_iter=75,
+                complexity_out=complexity_map if seed == seeds[0] else None,
             )
-        )
-        rows.append({
-            "method": cand,
-            "track": track,
-            "backbone_passes": 2 if track == "multi_pass_flip_tta" else 1,
-            "direction": sp_obj.direction if sp_obj is not None else "baseline",
-            "raw_params": int(raw_p),
-            "effective_dof": float(eff_dof),
-            "abs_rel": float(mean_scores[col, 0]),
-            "rmse": float(mean_scores[col, 1]),
-            "delta1": float(mean_scores[col, 2]),
-            "gain_vs_geo_abs_rel": float(gains_g[0]),
-            "gain_vs_geo_rmse": float(gains_g[1]),
-            "gain_vs_geo_delta1": float(gains_g[2]),
-            "ci95_lo_geo_abs_rel": float(lo_g[col, 0]),
-            "ci95_hi_geo_abs_rel": float(hi_g[col, 0]),
-            "all_5_folds_beat_geo": all5,
-        })
-    write_csv_lf(output_dir / "oof_ablation_summary.csv", pd.DataFrame(rows))
-    report = {
-        "scope": "official795_training_only",
-        "test_read": False,
-        "images": int(len(train_ids)),
-        "scenes": int(len(np.unique(scenes))),
-        "canonical_seed": SEED,
-        "multi_seeds": list(MULTI_SEEDS),
-        "primary_single_pass_method": PRIMARY_SINGLE_PASS_METHOD,
-        "primary_multipass_method": PRIMARY_MULTIPASS_METHOD,
-    }
-    write_json_lf(output_dir / "cv_selection_report.json", report)
-    return report
+            per_seed[seed] = {"scores": scores, "names": names, "fold_ids": fold_ids}
+        canonical = per_seed[seeds[0]]
+        if learning_curves:
+            curve_specs = [sp for sp in specs if sp.name in (PRIMARY_SINGLE_PASS_METHOD, PRIMARY_MULTIPASS_METHOD)]
+            for fraction in LEARNING_CURVE_FRACTIONS:
+                counts = []
+                scores, names, fold_ids = evaluate_cv_for_seed(
+                    handle, bundle, scenes, curve_specs, seed=seeds[0], max_iter=75,
+                    train_fraction=fraction, training_counts_out=counts,
+                )
+                curves.append({"fraction": fraction, "scores": scores, "names": names,
+                               "fold_ids": fold_ids, "seed": seeds[0],
+                               "train_scenes_per_fold": [x[0] for x in counts],
+                               "train_images_per_fold": [x[1] for x in counts]})
+    return write_cv_report(
+        output_dir, canonical["scores"], canonical["names"], canonical["fold_ids"],
+        train_ids, scenes, complexity_map, specs, canonical_seed=seeds[0],
+        per_seed_scores=per_seed, learning_curve_runs=curves,
+        frozen_choices={"single_pass": PRIMARY_SINGLE_PASS_METHOD, "multi_pass_flip_tta": PRIMARY_MULTIPASS_METHOD},
+        paired_references=[PRIMARY_SINGLE_PASS_METHOD],
+    )
 
 
 def main() -> None:
@@ -2418,6 +2403,8 @@ def main() -> None:
     cv_p.add_argument("--aux-dir", type=Path, required=True)
     cv_p.add_argument("--flip-dir", type=Path, required=True)
     cv_p.add_argument("--output", type=Path, required=True)
+    cv_p.add_argument("--seeds", type=int, nargs="+", default=list(MULTI_SEEDS))
+    cv_p.add_argument("--skip-learning-curves", action="store_true")
 
     fr_p = sub.add_parser("freeze", help="Full-795 training-only model fit and JSON freeze")
     fr_p.add_argument("--data-root", type=Path, required=True)
@@ -2427,7 +2414,8 @@ def main() -> None:
     fr_p.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.mode == "cv":
-        run_cv_study(args.data_root, args.orig_preds, args.aux_dir, args.flip_dir, args.output)
+        run_cv_study(args.data_root, args.orig_preds, args.aux_dir, args.flip_dir, args.output,
+                     seeds=tuple(args.seeds), learning_curves=not args.skip_learning_curves)
     elif args.mode == "freeze":
         freeze_full_training_models(args.data_root, args.orig_preds, args.aux_dir, args.flip_dir, args.output)
 

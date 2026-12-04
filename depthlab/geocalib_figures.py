@@ -290,7 +290,7 @@ def plot_fig1_architecture_and_oracles(
     _draw_arrow(ax, (8.92, 3.48), (9.26, 4.25), "#0072B2")
 
     ax.add_patch(FancyBboxPatch((0.08, 0.14), 13.2, 1.82, boxstyle="round,pad=0.05,rounding_size=0.16", fc="#FAF6FC", ec="#6A1B9A", lw=1.2, ls="--"))
-    ax.text(0.28, 1.72, "Track B: Optional Flip-TTA (2x ViT-S Forward)\nRecorded RTX 4060: 87.2 ms Backbone + 5.6 ms Cached GPU Post", fontsize=6.8, va="center", fontweight="bold", color="#6A1B9A")
+    ax.text(0.28, 1.80, "Track B: Optional Flip-TTA (2x ViT-S Forward)\nRecorded RTX 4060: 87.2 ms Backbone + 5.6 ms Cached GPU Post", fontsize=6.8, va="center", fontweight="bold", color="#6A1B9A")
 
     _draw_box(ax, 0.22, 0.30, 2.25, 1.22, "Horiz. Flip RGB\n-> 2nd ViT-S Pass\n(+44.1 ms)", "#F3E5F5", "#6A1B9A", fontsize=6.7)
     _draw_box(ax, 2.82, 0.30, 6.12, 1.22, "Un-Mirrored K2 + Learnable Blend w_flip\n+ Flip-Consistency (|f1-f2|, std d_log) + cls_sym (150.9 DoF)", "#F3E5F5", "#6A1B9A", fontsize=6.4)
@@ -544,7 +544,8 @@ def plot_fig3_mechanism_and_spatial_bias(
 
         r839 = diag_df[diag_df["index"] == 839].iloc[0]
         ax.annotate(
-            f"#839 ({format_case_annotation(r839, is_full)})",
+            (f"#839 ({format_case_annotation(r839, True)})" if is_full else
+             f"#839\n{format_case_annotation(r839, False)}"),
             xy=(r839["f_tilde"], r839[col_y]),
             xytext=(0.37, 0.34 if not is_full else r839[col_y] + 0.105),
             fontsize=7.3, color="#C92A2A", fontweight="bold",
@@ -699,14 +700,18 @@ def plot_fig4_bins_lc_pareto(
 
     ax_p = axes[1, 1]
     t_sum = test_sum_df.set_index("method")
-    bb1 = float(runtime["backbone_single_pass_ms_per_image"])
-    pts_cpu = [
-        ("Raw (1x, GPU)", bb1, float(t_sum.loc["raw", "abs_rel"]), PALETTE["raw"], "o"),
-        ("Spline (1x, legacy NumPy)", float(runtime["end_to_end_spline_ms"]), float(t_sum.loc["monotone_spline", "abs_rel"]), PALETTE["monotone_spline"], "s"),
-        ("+Focal & 3D Geo (1x, CPU-post)", float(runtime["end_to_end_geo_focal_3d_ms"]), float(t_sum.loc[PRIMARY_GEO_METHOD, "abs_rel"]), PALETTE["geo_focal_3d"], "^"),
-        ("GeoCalib-3D (1x, CPU-post)", float(runtime["end_to_end_geocalib_3d_cpu_post_ms"]), float(t_sum.loc[PRIMARY_SINGLE_PASS_METHOD, "abs_rel"]), PALETTE[PRIMARY_SINGLE_PASS_METHOD], "D"),
-        ("GeoCalib+Flip (2x, CPU-post)", float(runtime["end_to_end_geocalib_3d_flip_cpu_post_ms"]), float(t_sum.loc[PRIMARY_MULTIPASS_METHOD, "abs_rel"]), PALETTE[PRIMARY_MULTIPASS_METHOD], "P"),
-    ]
+    spline_backend = "Torch CPU" if runtime.get("spline_cpu_backend") == "torch" else "legacy NumPy"
+    pts_cpu = []
+    for method, key, label, marker in (
+        ("raw", "backbone_single_pass_ms_per_image", "Raw (1x, backbone)", "o"),
+        ("monotone_spline", "end_to_end_spline_ms", f"Spline (1x, {spline_backend})", "s"),
+        (PRIMARY_GEO_METHOD, "end_to_end_geo_focal_3d_ms", "+Focal & 3D Geo (1x, CPU-post)", "^"),
+        (PRIMARY_SINGLE_PASS_METHOD, "end_to_end_geocalib_3d_cpu_post_ms", "GeoCalib-3D (1x, CPU-post)", "D"),
+        (PRIMARY_MULTIPASS_METHOD, "end_to_end_geocalib_3d_flip_cpu_post_ms", "GeoCalib+Flip (2x, CPU-post)", "P"),
+    ):
+        latency = runtime.get(key)
+        if latency is not None and np.isfinite(latency):
+            pts_cpu.append((label, float(latency), float(t_sum.loc[method, "abs_rel"]), PALETTE[method], marker))
     pts_gpu = []
     for method, key, label, color in (
         (PRIMARY_SINGLE_PASS_METHOD, "end_to_end_geocalib_3d_gpu_ms", "GeoCalib-3D (1x, GPU-post)", "#005A8D"),
@@ -747,11 +752,14 @@ def plot_fig4_bins_lc_pareto(
 
     ax_p.set_xlim(38.0, 125.0)
     ax_p.set_ylim(0.079, 0.120)
-    ax_p.set_xlabel("Composite Latency (ms/img; RTX 4060 Backbone + Cached Post)")
+    if not pts_cpu and not pts_gpu:
+        ax_p.text(.5, .5, "No matched backbone timing recorded", ha="center", transform=ax_p.transAxes)
+    ax_p.set_xlabel("Composite Latency (ms/img; Recorded Backbone + Cached Post)")
     ax_p.set_ylabel("Held-Out Test AbsRel (lower better)")
     ax_p.set_title("(d) Recorded Accuracy-Latency Trade-off (Mixed Post Backends)", fontsize=9.8)
     ax_p.grid(True, linestyle=":", alpha=0.45)
-    ax_p.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.9)
+    if pts_cpu or pts_gpu:
+        ax_p.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.9)
 
     fig.savefig(out_path, bbox_inches="tight", pad_inches=0.10)
     plt.close(fig)

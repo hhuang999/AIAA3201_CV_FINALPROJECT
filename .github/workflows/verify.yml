@@ -17,8 +17,15 @@ jobs:
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v6
+        with:
+          repository: DepthAnything/Depth-Anything-V2
+          ref: a561b849ebae10a6f5ef49e26c83cbbcd36c71bf
+          path: third_party/Depth-Anything-V2
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install CPU verification dependencies
@@ -28,13 +35,13 @@ jobs:
       - name: Verify source and frozen result manifest
         run: python -m depthlab.verify --manifest results/manifest.json
       - name: Run synthetic and artifact regression tests
-        run: python -m pytest -q --junitxml=outputs/verification/pytest.xml
+        run: python -m pytest -q -ra --junitxml=outputs/verification/pytest.xml
       - name: Reanalyse saved results and render table-only figures
         run: |
           if [ -f scripts/audit_saved_results.py ]; then
             python scripts/audit_saved_results.py --output outputs/verification
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: verification-${{ github.sha }}

@@ -1,6 +1,9 @@
 """Regression coverage for the independent audit's numerical failure modes."""
 import copy
 import json
+import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -130,3 +133,27 @@ def test_bootstrap_rejects_inconsistent_scene_labels():
     df = pd.DataFrame([dict(index=1, scene=s, method=m, abs_rel=.1, rmse=.3, delta1=.9) for m,s in [("a","room1"),("b","room2")]])
     with pytest.raises(ValueError, match="scene labels"):
         paired_scene_bootstrap(df, [("a", "b")], replicates=10)
+
+
+def test_primary_predictions_match_pre_audit_source(tmp_path, frozen, sample):
+    """Replay the preserved baseline implementation, not merely two new backends."""
+    result = subprocess.run(["git", "show", "fb1f46fa448cef87e4442e7366fb186c77596b80:depthlab/geocalib_model.py"],
+                            cwd=ROOT, capture_output=True)
+    if result.returncode:
+        pytest.skip("Historical Git source absent from this exported checkout")
+    path = tmp_path / "legacy_model.py"
+    path.write_bytes(result.stdout)
+    name = "depthlab._audit_legacy_model"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+        for key in ("geo_focal_3d", "geocalib_3d", "geocalib_3d_flip", "geosem_scale"):
+            m = frozen[key]
+            args = _args(sample, m)
+            previous = module.apply_geocalib_model(sample["p"], sample["k"], m, **args)
+            current = gm.apply_geocalib_model(sample["p"], sample["k"], m, **args)
+            np.testing.assert_array_equal(current, previous)
+    finally:
+        sys.modules.pop(name, None)
