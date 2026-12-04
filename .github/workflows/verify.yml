@@ -41,6 +41,8 @@ jobs:
           if [ -f scripts/audit_saved_results.py ]; then
             python scripts/audit_saved_results.py --output outputs/verification
           fi
+      - name: Replay stereo on hash-verified official training data
+        run: python scripts/audit_stereo_reproduction.py --data-root "$RUNNER_TEMP/middlebury-audit" --output outputs/verification
       - uses: actions/upload-artifact@v6
         if: always()
         with:

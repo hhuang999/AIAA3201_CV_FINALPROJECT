@@ -140,8 +140,10 @@ def pareto_frontier(points: list[tuple[float, float]]) -> list[tuple[float, floa
     """Non-dominated (latency, error) pairs, ascending latency; both minimized."""
     best_error = float("inf")
     frontier = []
-    for latency, error in sorted(set(points)):
-        if np.isfinite(latency) and np.isfinite(error) and error < best_error:
+    finite = {(latency, error) for latency, error in points
+              if np.isfinite(latency) and np.isfinite(error)}
+    for latency, error in sorted(finite):
+        if error < best_error:
             frontier.append((latency, error))
             best_error = error
     return frontier
