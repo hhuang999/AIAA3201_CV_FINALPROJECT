@@ -117,7 +117,7 @@ def test_run_exports_primary_and_each_ablation_with_region_diagnostics(tmp_path,
     monkeypatch.setattr(stereo, "load_scene", lambda folder: (left,right,target,labels,calib))
     output = tmp_path/"results"
     frame = stereo.run(tmp_path/"data", output, limit=1, threads=1,
-                       no_images=True, benchmark_passes=2)
+                       no_images=True, benchmark_passes=2, save_arrays=True)
     assert set(frame["configuration"]) == {"unpad_3way","reflect_3way","reflect_hh4"}
     assert frame.loc[frame["primary"],"configuration"].tolist() == ["reflect_3way"]
     for configuration in frame["configuration"]:

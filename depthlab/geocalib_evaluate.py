@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 import json
 from pathlib import Path
 import subprocess
@@ -22,6 +23,7 @@ from .geocalib_model import (
     PRIMARY_GEO_METHOD,
     PRIMARY_MULTIPASS_METHOD,
     PRIMARY_SINGLE_PASS_METHOD,
+    SEM_DIMS,
     _std_z,
     apply_geocalib_model,
     assemble_semantic_matrix,
@@ -32,9 +34,6 @@ from .geocalib_model import (
     load_frozen_geocalib,
 )
 from .metrics import CROP, DEPTH_BINS, METRIC_NAMES, evaluate_image, metrics, valid_depth
-
-
-LEFT_TAIL_AUDIT_IDS = (839, 832, 326, 1150, 1151, 1097)
 
 
 def _git_head(repo_root: Path) -> str:
@@ -79,6 +78,8 @@ def paired_scene_bootstrap(
         before, after = tables[ref], tables[cand]
         if not before.index.equals(after.index):
             raise ValueError(f"Mismatched image IDs between {ref!r} and {cand!r}")
+        if not before["scene"].equals(after["scene"]):
+            raise ValueError(f"Mismatched scene labels between {ref!r} and {cand!r}")
         gain = (
             before[list(METRIC_NAMES)].to_numpy(dtype=np.float64)
             - after[list(METRIC_NAMES)].to_numpy(dtype=np.float64)
@@ -300,6 +301,13 @@ def decompose_shift_and_spatial(
     return {"focal": hf, "geo": geo_s, "sem": sem_s, "total": total, "c_v": c_v, "c_r2": c_r2}
 
 
+@lru_cache(maxsize=8)
+def _device_spatial_grids(device: str) -> tuple[torch.Tensor, torch.Tensor]:
+    """Retain static float64 grids on each concrete device across image calls."""
+    dev = torch.device(device)
+    return _FULL_V_TILDE_T.to(dev), _FULL_R2_T.to(dev)
+
+
 def _apply_geocalib_gpu_exact(
     p1_np: np.ndarray,
     k1_np: np.ndarray,
@@ -316,7 +324,12 @@ def _apply_geocalib_gpu_exact(
     pat_s_np: np.ndarray | None = None,
     df_np: np.ndarray | None = None,
 ) -> torch.Tensor:
-    """Exact CUDA float64 forward matching pure NumPy within <= 1e-13 m."""
+    """Device float64 forward; CPU execution also tests this exact CUDA code path."""
+    if model.get("kind") != "geocalib_3d":
+        raise ValueError("Device forward supports geocalib_3d models only")
+    dev = torch.device(dev)
+    if dev.type == "cuda" and dev.index is None:
+        dev = torch.device("cuda", torch.cuda.current_device())
     feats = extract_geocalib_features(
         p1_np, k1_np, conf_summary=conf_sum_np, flip_depth=flip_depth_np,
         flip_intrinsics=flip_intrinsics_np, conf_orig=conf_orig_np, conf_flip=conf_flip_np,
@@ -338,22 +351,33 @@ def _apply_geocalib_gpu_exact(
         slope_lin += float(xc @ np.asarray(sb["w_slope"], dtype=np.float64))
     delta_b = 0.20 * float(np.tanh(slope_lin))
 
-    p1_g = torch.from_numpy(np.ascontiguousarray(p1_np)).to(dev)
+    p1_g = torch.as_tensor(np.ascontiguousarray(p1_np), dtype=torch.float64, device=dev)
     ff = model["flip_fusion"]
     if ff["mode"] == "learnable":
         assert flip_depth_np is not None
-        p2_g = torch.from_numpy(np.ascontiguousarray(flip_depth_np)).to(dev)
+        p2_g = torch.as_tensor(np.ascontiguousarray(flip_depth_np), dtype=torch.float64, device=dev)
         wf = float(ff["w_flip"])
         pin_g = torch.exp(wf * torch.log(p1_g) + (1.0 - wf) * torch.log(p2_g))
-    else:
+    elif ff["mode"] == "conf":
+        if flip_depth_np is None or conf_orig_np is None or conf_flip_np is None:
+            raise ValueError("Confidence blending requires both depth and confidence passes")
+        p2_g = torch.as_tensor(np.ascontiguousarray(flip_depth_np), dtype=torch.float64, device=dev)
+        c1_g = torch.as_tensor(conf_orig_np, dtype=torch.float64, device=dev).clamp_min(1e-4)
+        c2_g = torch.as_tensor(conf_flip_np, dtype=torch.float64, device=dev).clamp_min(1e-4)
+        wc = c1_g / (c1_g + c2_g)
+        pin_g = torch.exp(wc * p1_g.log() + (1.0 - wc) * p2_g.log())
+    elif ff["mode"] == "none":
         pin_g = p1_g
+    else:
+        raise ValueError(f"Unsupported flip fusion: {ff['mode']!r}")
 
     lp_g = torch.log(pin_g)
     db = model["depth_branch"]
-    xk = np.asarray(db["x_knots"], dtype=np.float64)
-    yk = np.asarray(db["y_knots"], dtype=np.float64)
-    slopes = np.diff(yk) / np.diff(xk)
-    dx = np.diff(xk)
+    if db["param"] in ("log_spline", "inv_spline"):
+        xk = np.asarray(db["x_knots"], dtype=np.float64)
+        yk = np.asarray(db["y_knots"], dtype=np.float64)
+        slopes = np.diff(yk) / np.diff(xk)
+        dx = np.diff(xk)
     if db["param"] == "inv_spline":
         invp_g = torch.reciprocal(pin_g)
         dspl = float(yk[0]) + float(slopes[0]) * torch.clamp(invp_g - float(xk[0]), max=float(dx[0]))
@@ -361,18 +385,25 @@ def _apply_geocalib_gpu_exact(
             dspl.add_(float(slopes[ki]) * torch.clamp(invp_g - float(xk[ki]), min=0.0, max=float(dx[ki])))
         dspl.add_(float(slopes[-1]) * torch.clamp(invp_g - float(xk[-2]), min=0.0))
         out_g = -torch.log(dspl.clamp_min_(0.04))
-    else:
+    elif db["param"] == "log_spline":
         out_g = float(yk[0]) + float(slopes[0]) * torch.clamp(lp_g - float(xk[0]), max=float(dx[0]))
         for ki in range(1, len(slopes) - 1):
             out_g.add_(float(slopes[ki]) * torch.clamp(lp_g - float(xk[ki]), min=0.0, max=float(dx[ki])))
         out_g.add_(float(slopes[-1]) * torch.clamp(lp_g - float(xk[-2]), min=0.0))
+    elif db["param"] == "rational":
+        out_g = lp_g + torch.log(float(db["a"]) + float(db["b"]) * pin_g) - torch.log(1.0 + float(db["c"]) * pin_g)
+    else:
+        raise ValueError(f"Unsupported depth parameterization: {db['param']!r}")
 
     out_g.add_(dec["total"])
     if delta_b != 0.0:
         out_g.add_(lp_g - float(dsm["log_depth_center"]), alpha=delta_b)
+    if model["inv_residual"]["enabled"]:
+        out_g.add_(pin_g.reciprocal() - 0.5, alpha=float(model["inv_residual"]["weight"]))
     if dec["c_v"] != 0.0 or dec["c_r2"] != 0.0:
-        out_g.add_(_FULL_V_TILDE_T.to(dev), alpha=dec["c_v"])
-        out_g.add_(_FULL_R2_T.to(dev) - float(sb["spatial2d"]["mean_r2_crop"]), alpha=dec["c_r2"])
+        v_grid, r_grid = _device_spatial_grids(str(dev))
+        out_g.add_(v_grid, alpha=dec["c_v"])
+        out_g.add_(r_grid - float(sb["spatial2d"]["mean_r2_crop"]), alpha=dec["c_r2"])
     return torch.exp(out_g.clamp_(float(np.log(0.001)), float(np.log(10.0)))).clamp_(0.001, 10.0)
 
 
@@ -386,6 +417,8 @@ def benchmark_uncontended_runtime(
 ) -> dict[str, Any]:
     """Measure uncontended post-processing runtime and Torch/NumPy/GPU parity across test images."""
     bench_ids = test_ids[: min(n_images, len(test_ids))]
+    if not len(bench_ids):
+        raise ValueError("Runtime benchmark requires at least one image")
     p1_l = [cache[int(i)].astype(np.float64) for i in bench_ids]
     p2_l = [cache.depth_flip(int(i)).astype(np.float64) for i in bench_ids]
     c1_l = [np.maximum(cache.confidence(int(i)).astype(np.float64), 1e-4) for i in bench_ids]
@@ -426,7 +459,7 @@ def benchmark_uncontended_runtime(
         )
         max_diff_mp_cpu = max(max_diff_mp_cpu, float(np.max(np.abs(f_t - f_n))))
 
-    for j in range(10):
+    for j in range(min(10, len(bench_ids))):
         _ = apply_geocalib_model(p1_l[j], k1_l[j], m_sp_line, use_torch_fast=True)
         _ = apply_geocalib_model(p1_l[j], k1_l[j], m_geo, use_torch_fast=True)
         xs = assemble_semantic_vector(sm_sp, cls1_l[j], pm_l[j], ps_l[j], df_l[j])
@@ -472,9 +505,13 @@ def benchmark_uncontended_runtime(
 
     aux_info = json.loads(aux_runtime_path.read_text(encoding="utf-8")) if aux_runtime_path.is_file() else {}
     flip_info = json.loads(flip_runtime_path.read_text(encoding="utf-8")) if flip_runtime_path.is_file() else {}
-    bb_1pass_ms = round(float(aux_info.get("mean_seconds_per_image", 0.04304)) * 1000.0, 2)
-    bb_flip_delta_ms = round(float(flip_info.get("mean_seconds_per_image", 0.04413)) * 1000.0, 2)
-    bb_2pass_ms = round(bb_1pass_ms + bb_flip_delta_ms, 2)
+    # Do not invent historical 4060 timings if the current runtime files are absent.
+    bb_1pass_ms = round(float(aux_info["mean_seconds_per_image"]) * 1000.0, 2) if "mean_seconds_per_image" in aux_info else None
+    bb_flip_delta_ms = round(float(flip_info["mean_seconds_per_image"]) * 1000.0, 2) if "mean_seconds_per_image" in flip_info else None
+    bb_2pass_ms = round(bb_1pass_ms + bb_flip_delta_ms, 2) if bb_1pass_ms is not None and bb_flip_delta_ms is not None else None
+
+    def composite(backbone_ms: float | None, post_ms: float) -> float | None:
+        return backbone_ms + post_ms if backbone_ms is not None else None
 
     res: dict[str, Any] = {
         "benchmark_images": len(bench_ids),
@@ -487,10 +524,10 @@ def benchmark_uncontended_runtime(
         "geocalib_3d_cpu_post_ms": float(full_cpu_ms),
         "geocalib_3d_numpy_post_ms": float(full_np_ms),
         "geocalib_3d_flip_cpu_post_ms": float(flip_cpu_ms),
-        "end_to_end_spline_ms": float(bb_1pass_ms + spline_cpu_ms),
-        "end_to_end_geo_focal_3d_ms": float(bb_1pass_ms + geo_cpu_ms),
-        "end_to_end_geocalib_3d_cpu_post_ms": float(bb_1pass_ms + full_cpu_ms),
-        "end_to_end_geocalib_3d_flip_cpu_post_ms": float(bb_2pass_ms + flip_cpu_ms),
+        "end_to_end_spline_ms": composite(bb_1pass_ms, spline_cpu_ms),
+        "end_to_end_geo_focal_3d_ms": composite(bb_1pass_ms, geo_cpu_ms),
+        "end_to_end_geocalib_3d_cpu_post_ms": composite(bb_1pass_ms, full_cpu_ms),
+        "end_to_end_geocalib_3d_flip_cpu_post_ms": composite(bb_2pass_ms, flip_cpu_ms),
         "max_abs_diff_sp_cpu_vs_numpy": float(max_diff_sp_cpu),
         "max_abs_diff_mp_cpu_vs_numpy": float(max_diff_mp_cpu),
     }
@@ -498,7 +535,7 @@ def benchmark_uncontended_runtime(
     if torch.cuda.is_available():
         dev = torch.device("cuda")
         max_diff_sp_gpu, max_diff_mp_gpu = 0.0, 0.0
-        for j in range(10):
+        for j in range(min(10, len(bench_ids))):
             xs = assemble_semantic_vector(sm_sp, cls1_l[j], pm_l[j], ps_l[j], df_l[j])
             g_sp = _apply_geocalib_gpu_exact(
                 p1_l[j], k1_l[j], m_full, dev, conf_sum_np=cs_l[j],
@@ -521,6 +558,8 @@ def benchmark_uncontended_runtime(
             max_diff_mp_gpu = max(max_diff_mp_gpu, float(np.max(np.abs(g_mp - n_mp))))
 
         torch.cuda.synchronize()
+        del g_sp, g_mp
+        torch.cuda.reset_peak_memory_stats(dev)
         t_g0 = perf_counter()
         for j in range(len(bench_ids)):
             _ = _apply_geocalib_gpu_exact(
@@ -529,7 +568,11 @@ def benchmark_uncontended_runtime(
             )
         torch.cuda.synchronize()
         sp_gpu_ms = (perf_counter() - t_g0) * 1000.0 / len(bench_ids)
+        res["geocalib_3d_gpu_post_only_peak_allocated_mib"] = torch.cuda.max_memory_allocated(dev) / 1024**2
+        res["geocalib_3d_gpu_post_only_peak_reserved_mib"] = torch.cuda.max_memory_reserved(dev) / 1024**2
 
+        del _
+        torch.cuda.reset_peak_memory_stats(dev)
         t_g1 = perf_counter()
         for j in range(len(bench_ids)):
             _ = _apply_geocalib_gpu_exact(
@@ -539,14 +582,22 @@ def benchmark_uncontended_runtime(
             )
         torch.cuda.synchronize()
         mp_gpu_ms = (perf_counter() - t_g1) * 1000.0 / len(bench_ids)
+        res["geocalib_3d_flip_gpu_post_only_peak_allocated_mib"] = torch.cuda.max_memory_allocated(dev) / 1024**2
+        res["geocalib_3d_flip_gpu_post_only_peak_reserved_mib"] = torch.cuda.max_memory_reserved(dev) / 1024**2
 
         res["geocalib_3d_gpu_post_ms"] = float(sp_gpu_ms)
         res["geocalib_3d_flip_gpu_post_ms"] = float(mp_gpu_ms)
-        res["end_to_end_geocalib_3d_gpu_ms"] = float(bb_1pass_ms + sp_gpu_ms)
-        res["end_to_end_geocalib_3d_flip_gpu_ms"] = float(bb_2pass_ms + mp_gpu_ms)
+        same_device = aux_info.get("gpu_name") == torch.cuda.get_device_name(dev)
+        res["end_to_end_geocalib_3d_gpu_ms"] = composite(bb_1pass_ms, sp_gpu_ms) if same_device else None
+        same_flip_device = flip_info.get("gpu_name") == torch.cuda.get_device_name(dev)
+        res["end_to_end_geocalib_3d_flip_gpu_ms"] = composite(bb_2pass_ms, mp_gpu_ms) if same_device and same_flip_device else None
         res["max_abs_diff_sp_gpu_vs_numpy"] = float(max_diff_sp_gpu)
         res["max_abs_diff_mp_gpu_vs_numpy"] = float(max_diff_mp_gpu)
         res["gpu_name"] = str(torch.cuda.get_device_name(0))
+    res["post_precision"] = "float64"
+    res["spline_cpu_backend"] = "torch"
+    res["post_memory_scope"] = "cached postprocessing only; persistent grids included; no loaded backbone"
+    res["full_pipeline_memory_measured"] = False
     return res
 
 
@@ -564,6 +615,9 @@ def evaluate_heldout_test(
     """Execute held-out 654-image NYU test evaluation from the verified frozen artifact."""
     torch.set_num_threads(4)
     output_dir = Path(output_dir)
+    archived = Path(__file__).resolve().parents[1] / "results" / "part3_geocalib"
+    if output_dir.resolve() == archived.resolve() or archived.resolve() in output_dir.resolve().parents:
+        raise ValueError("Use a fresh output directory; archived evaluation and profiling records are immutable")
     summary_file = output_dir / "test_summary.csv"
     if summary_file.exists() and not force:
         raise FileExistsError(
@@ -596,7 +650,7 @@ def evaluate_heldout_test(
 
     sem_mats = {
         sm: assemble_semantic_matrix(sm, cls1_all, pm_all, ps_all, df_all, cls2_all)
-        for sm in ("none", "all_sp", "all_mp")
+        for sm in SEM_DIMS
     }
 
     all_f_tilde = 0.5 * (k1_all[:, 0, 0] + k1_all[:, 1, 1]) / 480.0
@@ -621,8 +675,6 @@ def evaluate_heldout_test(
     records: list[dict[str, Any]] = []
     binned: list[dict[str, Any]] = []
     diag_rows: list[dict[str, Any]] = []
-    audit_rows: list[dict[str, Any]] = []
-    audit_set = set(LEFT_TAIL_AUDIT_IDS)
 
     with open_nyu(data_root) as handle:
         scenes = scene_names(handle)
@@ -711,29 +763,6 @@ def evaluate_heldout_test(
                 "shift_mp_total": dec_mp["total"],
             })
 
-            if idx_int in audit_set:
-                for m_lbl in ("raw", "monotone_spline", PRIMARY_GEO_METHOD, win_sp, win_mp):
-                    ar, rm, d1 = img_scores[m_lbl]
-                    audit_rows.append({
-                        "index": idx_int,
-                        "scene": sc,
-                        "regime_group": "false_focal_alarm" if idx_int in (839, 832, 326) else "wide_fov_collapse",
-                        "method": m_lbl,
-                        "f_tilde": float(full_feats["f_tilde"]),
-                        "f_flip_tilde": float(full_feats["f2_tilde"]),
-                        "log_span_y": float(full_feats["log_span_y"]),
-                        "frac_far_4m": float(full_feats["frac_far_4m"]),
-                        "abs_rel": ar,
-                        "rmse": rm,
-                        "delta1": d1,
-                        "delta_vs_geo_abs_rel": img_scores[PRIMARY_GEO_METHOD][0] - ar,
-                        "delta_vs_geo_delta1": d1 - img_scores[PRIMARY_GEO_METHOD][2],
-                        "shift_sp_focal": dec_sp["focal"],
-                        "shift_sp_geo": dec_sp["geo"],
-                        "shift_sp_sem": dec_sp["sem"],
-                        "shift_sp_total": dec_sp["total"],
-                    })
-
             active_subs = ["all"]
             if full_feats["f_tilde"] <= f_q25:
                 active_subs.append("low_f_tilde")
@@ -757,7 +786,6 @@ def evaluate_heldout_test(
     per_image_df = pd.DataFrame(records)
     diag_df = pd.DataFrame(diag_rows)
     bins_raw_df = pd.DataFrame(binned)
-    audit_df = pd.DataFrame(audit_rows)
 
     oof_df = pd.read_csv(oof_summary_path)
     oof_t = oof_df.set_index("method")
@@ -811,6 +839,8 @@ def evaluate_heldout_test(
         if cand_m not in ("raw", "global_scale", "monotone_spline", PRIMARY_GEO_METHOD):
             pairs.append((PRIMARY_GEO_METHOD, cand_m))
     pairs.append((win_sp, win_mp))
+    if "geosem_scale" in methods:
+        pairs.append(("geosem_scale", win_sp))
 
     boot_df = paired_scene_bootstrap(per_image_df, pairs)
     change_df = compute_change_counts(per_image_df, pairs)
@@ -861,7 +891,6 @@ def evaluate_heldout_test(
     write_csv_lf(output_dir / "test_paired_bootstrap.csv", boot_df)
     write_csv_lf(output_dir / "test_depth_bins.csv", bins_df)
     write_csv_lf(output_dir / "test_change_counts.csv", change_df)
-    write_csv_lf(output_dir / "test_left_tail_case_audit.csv", audit_df)
     write_csv_lf(output_dir / "test_representative_cases.csv", cases_df)
     write_csv_lf(output_dir / "generalization_gap.csv", gap_df)
     write_csv_lf(output_dir / "test_mechanism_diagnostics.csv", diag_df)
@@ -874,9 +903,11 @@ def evaluate_heldout_test(
     receipt = {
         "schema": "GeoCalib_3D_test_receipt",
         "complete": True,
-        "one_shot_test_evaluation": True,
+        "frozen_parameter_replay": True,
+        "benchmark_reused": True,
+        "flip_geo_only_semantics": "corrected already-unmirrored intrinsics; differs from legacy archived ablation",
         "git_head_at_eval": _git_head(repo_root),
-        "frozen_model_path": str(frozen_model_path),
+        "frozen_model_path": frozen_model_path.as_posix(),
         "frozen_model_sha256": frozen_sha,
         "test_images": int(len(test_ids)),
         "test_scenes": int(per_image_df["scene"].nunique()),

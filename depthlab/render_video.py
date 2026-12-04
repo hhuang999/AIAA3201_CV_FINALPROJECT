@@ -40,13 +40,15 @@ def background_blur(rgb, normalized):
     return np.clip((1 - weight) * stack[lower, y, x] + weight * stack[upper, y, x], 0, 255).astype(np.uint8)
 
 
-def labeled_panels(panels, labels, frame, total, fps):
+def labeled_panels(panels, labels, frame, total, fps, *, application=False):
     image = np.concatenate(panels, axis=1)
     canvas = cv2.copyMakeBorder(image, 36, 28, 0, 0, cv2.BORDER_CONSTANT, value=(245, 245, 245))
     width = panels[0].shape[1]
     for i, label in enumerate(labels):
         cv2.putText(canvas, label, (i * width + 12, 25), cv2.FONT_HERSHEY_SIMPLEX, .65, (20, 20, 20), 1, cv2.LINE_AA)
-    footer = f"Relative depth: independent clip-wide ranges; no shared metric scale. Frame {frame + 1}/{total}, {fps:g} FPS"
+    scope = ("Background blur: normalized focus 0.55; independent ranges, not a common metric plane."
+             if application else "Relative depth: independent clip-wide ranges; no shared metric scale.")
+    footer = f"{scope} Frame {frame + 1}/{total}, {fps:g} FPS"
     cv2.putText(canvas, footer, (12, canvas.shape[0] - 8), cv2.FONT_HERSHEY_SIMPLEX, .52, (30, 30, 30), 1, cv2.LINE_AA)
     return canvas
 
@@ -61,18 +63,23 @@ def render(args):
     video_norm, video_bounds = normalize_clip(video)
     args.output.mkdir(parents=True, exist_ok=True)
     args.results.mkdir(parents=True, exist_ok=True)
+    metrics_dir = getattr(args, "metrics_dir", None) or args.results
+    metrics_dir.mkdir(parents=True, exist_ok=True)
     bounds = {"image": image_bounds, "video": video_bounds,
               "percentiles": [2, 98], "frames": len(frames), "fps": info["fps"],
               "focus": FOCUS, "blur_levels": BLUR_LEVELS, "max_sigma_pixels": MAX_SIGMA,
               "decoded_frames_sha256": info["decoded_frames_sha256"],
               "image_depth_archive_sha256": image_manifest["depth_archive_sha256"],
               "video_depth_archive_sha256": video_manifest["depth_archive_sha256"]}
-    (args.results / "video_display.json").write_text(json.dumps(bounds, indent=2))
+    (metrics_dir / "video_display.json").write_text(json.dumps(bounds, indent=2))
     temporal = []
     for name, depth in (("framewise", image_norm), ("video", video_norm)):
         for i, change in enumerate(np.abs(np.diff(depth, axis=0)).mean(axis=(1, 2)), start=1):
             temporal.append({"method": name, "frame": i, "mean_adjacent_change": change})
-    pd.DataFrame(temporal).to_csv(args.results / "video_adjacent_change.csv", index=False)
+    temporal_frame = pd.DataFrame(temporal)
+    temporal_frame.to_csv(metrics_dir / "video_adjacent_change.csv", index=False)
+    temporal_frame.groupby("method", sort=False)["mean_adjacent_change"].mean().to_csv(
+        metrics_dir / "video_change_summary.csv")
     comparison_path = args.output / "relative_depth_comparison.mp4"
     application_path = args.output / "depth_aware_blur.mp4"
     kwargs = {"fps": info["fps"], "codec": "libx264", "macro_block_size": 1,
@@ -87,7 +94,7 @@ def render(args):
             comparison.append_data(panel)
             blurred = [background_blur(rgb, norm[i]) for norm in (image_norm, video_norm)]
             app = labeled_panels([rgb, *blurred], ["RGB", "Framewise background blur", "Video background blur"],
-                                 i, len(frames), info["fps"])
+                                 i, len(frames), info["fps"], application=True)
             application.append_data(app)
             if i in selected:
                 imageio.imwrite(args.results / f"video_frame_{i:02d}.png", panel)
@@ -133,5 +140,7 @@ if __name__ == "__main__":
     parser.add_argument("--image-predictions", type=Path, required=True)
     parser.add_argument("--video-predictions", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("outputs/delivery"))
-    parser.add_argument("--results", type=Path, default=Path("results/figures/part2_video"))
+    parser.add_argument("--results", type=Path, default=Path("outputs/reproduction/figures/part2_video"),
+                        help="Figure directory (metrics use --metrics-dir)")
+    parser.add_argument("--metrics-dir", type=Path, default=Path("outputs/reproduction/part2_depth_video"))
     render(parser.parse_args())

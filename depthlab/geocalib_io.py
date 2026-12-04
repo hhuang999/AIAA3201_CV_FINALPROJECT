@@ -8,6 +8,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from .cache import load_predictions
 from .data import open_nyu, scene_names, splits
 
 
@@ -91,13 +92,34 @@ class VerifiedCache:
             if not required.is_file():
                 raise FileNotFoundError(f"Missing prediction cache file: {required}")
 
-        indices = np.load(indices_path, allow_pickle=False)
+        # A Part 3 RGB-only cache must carry a complete, checksum-verified
+        # Part 2 manifest. Array shape alone cannot distinguish known-K output.
+        cached = load_predictions(
+            self.prediction_dir,
+            expected_known_intrinsics=False,
+            require_complete=True,
+        )
+        indices = cached.indices
         if indices.shape != (1449,) or not np.array_equal(indices, np.arange(1449, dtype=indices.dtype)):
             raise ValueError("Prediction indices.npy must equal exact 0..1448 ordering")
         self.indices = indices.astype(np.int64)
+        self._depths = cached.depths
+        self._intrinsics = cached._intrinsics
+        if self._intrinsics is None:
+            raise ValueError("RGB-only calibration requires predicted intrinsics")
+        self.manifest = cached.metadata
+        self.input_hashes = {
+            "nyu_mat_sha256": file_sha256(self.data_root / "nyu_depth_v2_labeled.mat"),
+            "splits_sha256": file_sha256(self.data_root / "splits.mat"),
+            "depth_npy_sha256": cached.metadata["files"]["depth.npy"],
+            "intrinsics_npy_sha256": cached.metadata["files"]["intrinsics.npy"],
+            "indices_npy_sha256": cached.metadata["files"]["indices.npy"],
+        }
+        recorded_data = cached.metadata["signature"]["data"]
+        for key in ("nyu_mat_sha256", "splits_sha256"):
+            if recorded_data.get(key) != self.input_hashes[key]:
+                raise ValueError(f"RGB cache dataset identity mismatch: {key}")
 
-        self._depths = np.load(depth_path, mmap_mode="r", allow_pickle=False)
-        self._intrinsics = np.load(intrinsics_path, mmap_mode="r", allow_pickle=False)
         if self._depths.shape != (1449, 480, 640):
             raise ValueError(f"Unexpected depth.npy shape: {self._depths.shape}")
         if self._intrinsics.shape != (1449, 3, 3):
@@ -108,7 +130,8 @@ class VerifiedCache:
             if not np.isfinite(d).all() or not (d > 0).all():
                 raise ValueError(f"Nonfinite or nonpositive depth prediction at index {int(idx)}")
             k = self._intrinsics[int(idx)]
-            if not np.isfinite(k).all() or k[0, 0] <= 0 or k[1, 1] <= 0:
+            if (not np.isfinite(k).all() or k[0, 0] <= 0 or k[1, 1] <= 0
+                    or not np.allclose(k[2], [0.0, 0.0, 1.0])):
                 raise ValueError(f"Invalid predicted intrinsics at index {int(idx)}")
 
         if verify_scenes:
@@ -125,15 +148,7 @@ class VerifiedCache:
                 if np.intersect1d(train_scenes, test_scenes).size:
                     raise ValueError("Train and test scenes overlap")
 
-        self.hashes: dict[str, str] = {}
-        if compute_hashes:
-            self.hashes = {
-                "nyu_mat_sha256": file_sha256(self.data_root / "nyu_depth_v2_labeled.mat"),
-                "splits_sha256": file_sha256(self.data_root / "splits.mat"),
-                "depth_npy_sha256": file_sha256(depth_path),
-                "intrinsics_npy_sha256": file_sha256(intrinsics_path),
-                "indices_npy_sha256": file_sha256(indices_path),
-            }
+        self.hashes: dict[str, str] = dict(self.input_hashes) if compute_hashes else {}
 
     def _check_index(self, index: int) -> int:
         idx = int(index)

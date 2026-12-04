@@ -1,16 +1,21 @@
 {
   "schema": "aiaa3201_project_manifest",
-  "file_count": 121,
+  "file_count": 129,
   "files": [
     {
+      "path": ".github/workflows/verify.yml",
+      "bytes": 1513,
+      "sha256": "17abc7db57f4732d95d9c290cc987c5ceedddbc89879f116c920b8b4c58df878"
+    },
+    {
       "path": "AI_USE_AND_PROMPTS.txt",
-      "bytes": 15397,
-      "sha256": "3af4d7cd1579424147c6cfd9d892e2cd7c5e5729e597955ec9dbee8c792f80d7"
+      "bytes": 16272,
+      "sha256": "acd8dc7f6238440d8a932b5c22aea2da538bb9039312e6aa04d0511fed5bfa7d"
     },
     {
       "path": "README.md",
-      "bytes": 13416,
-      "sha256": "5b3c45b5476048383d75778a70dcaa2e9217cb691e122c8fdd20b22574a81a73"
+      "bytes": 14867,
+      "sha256": "fb3de31a3fb3d10438cae88a1165cebd8f5aa271fa942cb18746673693af930a"
     },
     {
       "path": "depthlab/__init__.py",
@@ -34,38 +39,43 @@
     },
     {
       "path": "depthlab/diagnose.py",
-      "bytes": 4263,
-      "sha256": "7ac488e174a58f882747f797d523bde9a552495dd1c9dc35f47184ea22291f88"
+      "bytes": 4630,
+      "sha256": "bc92f8be92de08a41258551452bb1b601e721a2bad2bbae5c18d4ceff640d0d0"
     },
     {
       "path": "depthlab/geocalib_cache.py",
-      "bytes": 27094,
-      "sha256": "6931c735f160060e707df939a8527cee7271615e75452f31e91a7c458d2de816"
+      "bytes": 31376,
+      "sha256": "ebe578be78e7912df4aaa0334fa192c104362b4c7dfec6bd17265643501b77fe"
     },
     {
       "path": "depthlab/geocalib_diagnose.py",
-      "bytes": 41001,
-      "sha256": "9ac5850759b6d05762ba7f3cb6f809a770845bc82d39366fcc53932ecbfc6ada"
+      "bytes": 42037,
+      "sha256": "bf97166a1731baf10fee7ebc3ce3dd663c428db9abb6b00fb3d2fd0483b07dc2"
     },
     {
       "path": "depthlab/geocalib_evaluate.py",
-      "bytes": 44441,
-      "sha256": "bccb2a00ac1e4ddade00d98eea407f39e5d1fffc3cfe42ccef789b5627a7d2ac"
+      "bytes": 46994,
+      "sha256": "01d3310830c91005a5c1a164b1d415acfff3127a6da1065b526eb711823fc9f4"
     },
     {
       "path": "depthlab/geocalib_figures.py",
-      "bytes": 49176,
-      "sha256": "77b686e57bd4ab9e5e2eaa673311054fea31a0177e70b8864d5d43ba587600e0"
+      "bytes": 51288,
+      "sha256": "67bbe00f11031d07d421f5408506a7ebc7ebdadae1033c88a85a10d80c953b28"
     },
     {
       "path": "depthlab/geocalib_io.py",
-      "bytes": 7355,
-      "sha256": "498e052295b150876202308b4f77633b1033677f2a39b5e33ac78f1ec78b940d"
+      "bytes": 8121,
+      "sha256": "dd5358059e21959d7e61df897986ff57e0978729be45bb111a00c59b9a67b8d4"
     },
     {
       "path": "depthlab/geocalib_model.py",
-      "bytes": 105797,
-      "sha256": "86783db365dd0521569d38afafd65dc360f18e0362fa49ee0fbecb474774cd94"
+      "bytes": 108773,
+      "sha256": "acab8dcbed82f657cc20b61565fccbf8fd9fa6a78a8b68af79ebac4b824c47e7"
+    },
+    {
+      "path": "depthlab/geocalib_posthoc.py",
+      "bytes": 2736,
+      "sha256": "4de81660c5aa4a46dea5dad5351237912d412623544ac61430cc9a486959f46a"
     },
     {
       "path": "depthlab/infer_nyu.py",
@@ -94,13 +104,18 @@
     },
     {
       "path": "depthlab/render_video.py",
-      "bytes": 7719,
-      "sha256": "539038e97ff4d3fd26d883f0bdd0036be02050d52ac06b01ad141eb1ba34a50e"
+      "bytes": 8395,
+      "sha256": "f7509af459dba9980db32144a4d78365705e4a5a14dad6693c0b7879629230ac"
     },
     {
       "path": "depthlab/stereo.py",
-      "bytes": 28003,
-      "sha256": "7a4f493ffd50090748572ee4522a64a6af96e3565d69b2919b06ec267abcab46"
+      "bytes": 30605,
+      "sha256": "377171ae07d23fa19728ddcd3d12b8ce10cdf771de21b022330340c06f8952b9"
+    },
+    {
+      "path": "depthlab/summarize_baselines.py",
+      "bytes": 2489,
+      "sha256": "44b6f4208766e95e6aff4f2fe4318e425b9ec6e8c61b1a031bc4bc72740d6775"
     },
     {
       "path": "depthlab/verify.py",
@@ -109,18 +124,18 @@
     },
     {
       "path": "docs/PART3_GEOCALIB.md",
-      "bytes": 20774,
-      "sha256": "bc67e03d371ea70987273caa3d0b67925e12a12bee5ab82d0730cecd3d4846c7"
+      "bytes": 25267,
+      "sha256": "41a9a7ab4f5149ff6287490bb62874a70ea068ff9a93805eae592f241c4a9f31"
     },
     {
       "path": "docs/REPRODUCTION.md",
-      "bytes": 8627,
-      "sha256": "8467f228fc41e716eec27673815ab68652ca511dde664ec7fe293121eda29056"
+      "bytes": 13098,
+      "sha256": "7750c38ed458b406662a6c793b3c66d2cd9786188fb12bd5962ac7b3cac52726"
     },
     {
       "path": "requirements-linux-cu128.lock.txt",
-      "bytes": 4760,
-      "sha256": "273c8b3f015b30c002a2b9afa98caf826e55c8b045b31314b08aa81b1e045452"
+      "bytes": 5520,
+      "sha256": "ad0e9c17b4a0eafc1d44259def4bb48aed8db74ebeaeadc4c4d016d05e7008fe"
     },
     {
       "path": "requirements-reproduction.txt",
@@ -499,8 +514,8 @@
     },
     {
       "path": "results/part3_geocalib/test_evaluation_receipt.json",
-      "bytes": 3067,
-      "sha256": "9de2a4faa02e3cb2ef505a9122520b8ef631598bbe588ffdb4914c97c21c05ac"
+      "bytes": 3756,
+      "sha256": "5a8b942f515443b06a99a4a18fb41aa5c777ce4947a08719e7cf048712f8155e"
     },
     {
       "path": "results/part3_geocalib/test_left_tail_case_audit.csv",
@@ -538,19 +553,44 @@
       "sha256": "a53d042839d08d4a941b59612673eae470a6dbda19dd389fc37727c6e8bd5a45"
     },
     {
+      "path": "scripts/audit_saved_results.py",
+      "bytes": 892,
+      "sha256": "7957bdbf7536cb4ce44816baaa3362d17e085f0929972f9ec9872bc29b9c20c8"
+    },
+    {
       "path": "scripts/run_baselines.sh",
-      "bytes": 1337,
-      "sha256": "0bc714a8b67778c84ed1c65737f03f84da6480644ce52c16411ea6c8a8c7cf03"
+      "bytes": 1875,
+      "sha256": "7ed48428a911458f81b6dfcfa97bdd0817e841e5925c6a2f48f056f8b728dd7b"
     },
     {
       "path": "scripts/run_evaluation.sh",
-      "bytes": 687,
-      "sha256": "6183a4acb85deea88f64b2b5a0ffa02d06745c7121ef4e33ea051924819a87fd"
+      "bytes": 692,
+      "sha256": "da3b6c70f21380eb8e3277cfb67b726492b8e325bb17b29cbc65154314c91cc8"
     },
     {
       "path": "scripts/slurm_gpu.sh",
       "bytes": 351,
       "sha256": "9988879079175ef402d94a02acb2e1ea9aa991357a628486ed40eb70b94cdf5d"
+    },
+    {
+      "path": "tests/test_audit_cache.py",
+      "bytes": 10358,
+      "sha256": "4d3ead819da329841fe901258ee03130444fc431e2228047ba78a2080517c47b"
+    },
+    {
+      "path": "tests/test_audit_figures.py",
+      "bytes": 4394,
+      "sha256": "db3ca43247020f2ae8fd81d90f58f5c0804126cb60fd87f162bf567d29597e01"
+    },
+    {
+      "path": "tests/test_audit_model.py",
+      "bytes": 7003,
+      "sha256": "5689de09f9d26a9c67d771ff7b30f0981b975490fa077bb3b4998001f9ac5e97"
+    },
+    {
+      "path": "tests/test_audit_reproduction.py",
+      "bytes": 7115,
+      "sha256": "4eb9919d470ee85758c631bb7d401399260c5693744c5c13dac9ea21987da3af"
     },
     {
       "path": "tests/test_cache_subset.py",
@@ -574,8 +614,8 @@
     },
     {
       "path": "tests/test_entrypoint_contracts.py",
-      "bytes": 2118,
-      "sha256": "d0254dd43660b929315e6aebf6dcd1cb2560965e59672223ffaeb40a2755afc2"
+      "bytes": 3091,
+      "sha256": "b561d525e166c06220c6526a568e3bda63e12168e5aee9de6241d05eeeaf0b2c"
     },
     {
       "path": "tests/test_indexed_consumers.py",
@@ -599,8 +639,8 @@
     },
     {
       "path": "tests/test_stereo_regressions.py",
-      "bytes": 8075,
-      "sha256": "24acb1738c9ef26a6cb4af5bd17a3049e52974c2e3de22759209e069a29dd10c"
+      "bytes": 8093,
+      "sha256": "0908f0e7c42c6b31e22e0b7e1e2510a08912e3d421715459688ab993d5f12a49"
     },
     {
       "path": "tests/test_video_recovery.py",

@@ -20,8 +20,11 @@ def fit_scale(ratios):
 
 
 def diagnose(args):
-    if args.output.exists() and any(args.output.iterdir()):
-        raise FileExistsError("Diagnosis output must be new or empty; preserve existing evidence")
+    products = ("camera_diagnostic_per_image.csv", "camera_diagnostic_scores.csv",
+                "camera_diagnostic_summary.csv", "camera_diagnostic.json")
+    existing = [name for name in products if (args.output / name).exists()]
+    if existing and not getattr(args, "force", False):
+        raise FileExistsError(f"Diagnosis products already exist: {existing}; use a new directory or --force")
     ids = splits(args.data_root)["train"]
     raw = load_predictions(args.predictions, required_ids=ids, expected_known_intrinsics=False, require_complete=True)
     known = load_predictions(args.known_predictions, required_ids=ids, expected_known_intrinsics=True, require_complete=True)
@@ -74,5 +77,6 @@ if __name__ == "__main__":
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--predictions", type=Path, required=True)
     parser.add_argument("--known-predictions", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("results/part2_depth_video"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/reproduction/part2_depth_video"))
+    parser.add_argument("--force", action="store_true", help="Replace only the four camera diagnostic products")
     diagnose(parser.parse_args())

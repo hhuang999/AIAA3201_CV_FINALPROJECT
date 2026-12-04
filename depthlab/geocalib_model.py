@@ -217,8 +217,26 @@ def apply_spline(depth: np.ndarray, model: dict[str, Any]) -> np.ndarray:
     return clip_depth(out)
 
 
+def apply_spline_torch(depth: np.ndarray, model: dict[str, Any]) -> np.ndarray:
+    """Same extrapolating spline as apply_spline, using the CPU Torch backend."""
+    p = np.asarray(depth, dtype=np.float64)
+    if not np.isfinite(p).all() or np.any(p <= 0):
+        raise ValueError("Raw depth must be finite and positive")
+    x = np.asarray(model["x_knots"], dtype=np.float64)
+    y = np.asarray(model["y_knots"], dtype=np.float64)
+    if x.ndim != 1 or len(x) < 2 or y.shape != x.shape or not np.isfinite([x, y]).all() or np.any(np.diff(x) <= 0):
+        raise ValueError("Expected finite paired spline knots with increasing x")
+    lp = torch.from_numpy(np.ascontiguousarray(p)).log()
+    slopes = np.diff(y) / np.diff(x)
+    # Hinge form includes linear extrapolation on both ends, including two knots.
+    mapped = float(y[0]) + float(slopes[0]) * (lp - float(x[0]))
+    for j in range(1, len(slopes)):
+        mapped.add_(torch.clamp(lp - float(x[j]), min=0.0), alpha=float(slopes[j] - slopes[j - 1]))
+    return mapped.exp().clamp_(0.001, 10.0).numpy()
+
+
 def fit_monotone_spline(samples: np.ndarray, targets: np.ndarray, scale: float) -> dict[str, Any]:
-    """Fit 6-knot monotone log-depth spline initialized at median scale."""
+    """Fit the historical RMSE-only 6-knot control, not a balanced-loss ablation."""
     p = torch.tensor(np.asarray(samples), dtype=torch.float64)
     target = torch.tensor(np.asarray(targets), dtype=torch.float64)
     if (
@@ -285,6 +303,7 @@ def fit_monotone_spline(samples: np.ndarray, targets: np.ndarray, scale: float) 
         offset, y = decoded()
         return {
             "kind": "monotone_spline",
+            "loss_mode": "rmse_only",
             "offset": float(offset),
             "slopes": (torch.diff(y) / torch.diff(knots)).tolist(),
             "x_knots": DEPTH_KNOTS.tolist(),
@@ -943,12 +962,6 @@ def _gate_feature_names(spec: GeoCalibSpec) -> tuple[str, ...]:
     return GATE_SINGLE_NAMES
 
 
-def _clip_z(z: np.ndarray, clip_val: float | None) -> np.ndarray:
-    if clip_val is None or z.shape[1] == 0:
-        return z
-    return clip_val * np.tanh(z / clip_val)
-
-
 def _compute_quantile_knots(samples_p: np.ndarray, depth_param: str) -> tuple[np.ndarray, int]:
     """Compute strictly increasing depth spline knots inside current training fold."""
     qs = [0.05, 0.20, 0.40, 0.60, 0.80, 0.95]
@@ -1577,7 +1590,7 @@ def apply_geocalib_model(
     cls_orig: np.ndarray | None = None,
     cls_flip: np.ndarray | None = None,
     cached_features: dict[str, float] | None = None,
-    cached_sem: np.ndarray | None = None,
+    cached_sem: np.ndarray | dict[str, np.ndarray] | None = None,
     use_torch_fast: bool = True,
 ) -> np.ndarray:
     """Apply any GeoCalib-3D baseline or calibrated model with float64 Torch/NumPy parity."""
@@ -1592,32 +1605,43 @@ def apply_geocalib_model(
     if kind == "scalar":
         return clip_depth(p1 * float(model["scale"]))
     if kind == "monotone_spline":
-        return apply_spline(p1, model)
+        return apply_spline_torch(p1, model) if use_torch_fast else apply_spline(p1, model)
     if kind == "geocalib_geo":
         return _apply_geo_only_model(p1, k1, model, cached_features=cached_features, use_torch_fast=use_torch_fast)
     if kind == "geocalib_flip_geo":
         assert flip_depth is not None and flip_intrinsics is not None
         p2 = np.asarray(flip_depth, dtype=np.float64)
-        k2_unmir = np.asarray(flip_intrinsics, dtype=np.float64).copy()
-        k2_unmir[0, 2] = 639.0 - k2_unmir[0, 2]
+        # geocalib_cache already maps pass-2 intrinsics into pass-1 coordinates.
+        # Applying (width - 1 - cx) again reproduced a legacy ablation bug.
+        k2_unmir = np.asarray(flip_intrinsics, dtype=np.float64)
+        if p2.shape != p1.shape or not np.isfinite(p2).all() or np.any(p2 <= 0):
+            raise ValueError("Expected finite positive flipped depth with matching shape")
+        if k2_unmir.shape != (3, 3) or not np.isfinite(k2_unmir).all() or min(k2_unmir[0, 0], k2_unmir[1, 1]) <= 0:
+            raise ValueError("Expected valid already-unmirrored flip intrinsics")
         k_avg = 0.5 * (k1 + k2_unmir)
         w_f = float(model.get("w_flip", 0.55))
         p_log = clip_depth(np.exp(w_f * np.log(p1) + (1.0 - w_f) * np.log(p2)))
         return _apply_geo_only_model(p_log, k_avg, model["geo_model"], use_torch_fast=use_torch_fast)
     if kind == "geocalib_ensemble":
         w0, w1 = float(model["weights"][0]), float(model["weights"][1])
-        sem0 = cached_sem if isinstance(cached_sem, np.ndarray) else None
+        modes = [m.get("semantic_branch", {}).get("sem_mode", "none") for m in model["members"]]
+        if isinstance(cached_sem, np.ndarray) and len(set(modes) - {"none"}) > 1:
+            raise ValueError("Mixed semantic ensemble requires cached_sem keyed by sem_mode")
+        member_sem = [
+            None if mode == "none" else (cached_sem[mode] if isinstance(cached_sem, dict) else cached_sem)
+            for mode in modes
+        ]
         out0 = apply_geocalib_model(
             p1, k1, model["members"][0], flip_depth=flip_depth, flip_intrinsics=flip_intrinsics,
             conf_orig=conf_orig, conf_flip=conf_flip, conf_summary=conf_summary,
             cls_orig=cls_orig, cls_flip=cls_flip, cached_features=cached_features,
-            cached_sem=sem0, use_torch_fast=use_torch_fast,
+            cached_sem=member_sem[0], use_torch_fast=use_torch_fast,
         )
         out1 = apply_geocalib_model(
             p1, k1, model["members"][1], flip_depth=flip_depth, flip_intrinsics=flip_intrinsics,
             conf_orig=conf_orig, conf_flip=conf_flip, conf_summary=conf_summary,
             cls_orig=cls_orig, cls_flip=cls_flip, cached_features=cached_features,
-            cached_sem=sem0, use_torch_fast=use_torch_fast,
+            cached_sem=member_sem[1], use_torch_fast=use_torch_fast,
         )
         return clip_depth(np.exp(w0 * np.log(out0) + w1 * np.log(out1)))
     if kind != "geocalib_3d":
@@ -1664,7 +1688,10 @@ def apply_geocalib_model(
     sb = model["semantic_branch"]
     x_sem_c = None
     if sb["raw_dims"] > 0:
-        assert cached_sem is not None
+        if isinstance(cached_sem, dict):
+            cached_sem = cached_sem[sb["sem_mode"]]
+        if cached_sem is None or np.asarray(cached_sem).shape != (int(sb["raw_dims"]),) or not np.isfinite(cached_sem).all():
+            raise ValueError("Expected finite semantic vector matching the model's semantic mode")
         x_sem_c = np.asarray(cached_sem, dtype=np.float64) - np.asarray(sb["mean"], dtype=np.float64)
         cap = float(sb["scale_cap"])
         shift += cap * float(np.tanh(float(x_sem_c @ np.asarray(sb["w_scale"], dtype=np.float64)) / cap))
@@ -2068,11 +2095,15 @@ def evaluate_cv_for_seed(
     seed: int,
     max_iter: int = 75,
     complexity_out: dict[str, tuple[int, float]] | None = None,
+    train_fraction: float = 1.0,
+    training_counts_out: list[tuple[int, int]] | None = None,
 ) -> tuple[np.ndarray, list[str], np.ndarray]:
     """Run 5-fold scene-disjoint CV on 795 training images only for all specs."""
     base = bundle["base_data"]
     train_ids = bundle["ids"]
     n = len(train_ids)
+    if not 0 < train_fraction <= 1:
+        raise ValueError("train_fraction must be in (0, 1]")
     folds = scene_folds_seeded(scenes, count=5, seed=seed)
     gts = [nyu_depth(handle, int(i)) for i in train_ids]
 
@@ -2088,6 +2119,14 @@ def evaluate_cv_for_seed(
     for f_idx, val in enumerate(folds):
         t0 = perf_counter()
         tr = np.setdiff1d(np.arange(n), val)
+        # Learning curves subsample training scenes only; the validation fold stays fixed.
+        if train_fraction < 1:
+            tr_scenes = np.unique(scenes[tr])
+            order = np.random.default_rng(LEARNING_CURVE_SEED + f_idx).permutation(tr_scenes)
+            keep = order[:max(1, int(np.ceil(len(order) * train_fraction)))]
+            tr = tr[np.isin(scenes[tr], keep)]
+        if training_counts_out is not None:
+            training_counts_out.append((len(np.unique(scenes[tr])), len(tr)))
         scale = fit_scale(base["ratios"][tr])
         spline = fit_monotone_spline(base["samples_spline"][tr], base["targets_spline"][tr], scale)
 
@@ -2170,12 +2209,16 @@ def evaluate_cv_for_seed(
             for s_idx, sp in enumerate(specs):
                 m_obj = fitted_map[sp.name]
                 if sp.blend_members is not None:
-                    sm = fitted_map[sp.blend_members[0]]["semantic_branch"]["sem_mode"]
+                    sm = "none"
                 elif sp.sem_mode != "none":
                     sm = sp.sem_mode
                 else:
                     sm = "none"
-                x_row = bundle["sem_mats"][sm][row] if bundle["sem_mats"][sm].shape[1] else None
+                x_row = (
+                    {mode: mat[row] for mode, mat in bundle["sem_mats"].items()}
+                    if sp.blend_members is not None
+                    else (bundle["sem_mats"][sm][row] if bundle["sem_mats"][sm].shape[1] else None)
+                )
                 out = apply_geocalib_model(
                     p1, k1, m_obj,
                     flip_depth=p2, flip_intrinsics=k2, conf_orig=c1, conf_flip=c2,

@@ -1,9 +1,8 @@
 {
   "schema": "GeoCalib_3D_test_receipt",
   "complete": true,
-  "one_shot_test_evaluation": true,
   "git_head_at_eval": "609f36e834d00e6059348166e3172d4bb51aed1f",
-  "frozen_model_path": "results\\part3_geocalib\\frozen_geocalib_model.json",
+  "frozen_model_path": "results/part3_geocalib/frozen_geocalib_model.json",
   "frozen_model_sha256": "816f799a82784d86d8985ee255607fa6a7d2806c09c3df423be038654fc14ebd",
   "test_images": 654,
   "test_scenes": 215,
@@ -70,5 +69,15 @@
     "end_to_end_geocalib_3d_gpu_peak_reserved_mib": 624.0,
     "end_to_end_geocalib_3d_flip_gpu_peak_allocated_mib": 521.73,
     "end_to_end_geocalib_3d_flip_gpu_peak_reserved_mib": 626.0
+  },
+  "frozen_parameter_replay": true,
+  "benchmark_reused": true,
+  "audit_clarification": {
+    "date": "2026-12-04",
+    "new_test_evaluation": false,
+    "historical_git_head_retained": true,
+    "source_hash_scope": "Frozen JSON source_sha256 records a post-refactor compatibility snapshot, not a proven original training-source snapshot. Frozen weights and the JSON bytes remain unchanged.",
+    "legacy_flip_geo_only": "Archived row used a second intrinsic unmirroring. Current implementation fixes this ablation only; historical main and Flip-TTA model predictions are unaffected.",
+    "profiling_scope": "Historical full-pipeline VRAM fields were recorded separately; this metadata correction is not new profiling."
   }
 }

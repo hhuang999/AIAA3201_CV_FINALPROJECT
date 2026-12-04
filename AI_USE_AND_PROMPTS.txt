@@ -203,3 +203,6 @@ zero overfull boxes. All 98 Linux project tests passed. No new model fitting,
 backbone inference, test evaluation or video generation was performed.
 The same disclosure is included in Overleaf, public GitHub and the delivery
 packages. Ordinary commits retain the previous revisions.
+
+17. Independent collaborator code and result audit (4 December 2026):
+The user asked Codex to verify and repair collaborator_audit_report.md item by item, preferring cloud work. Codex checked the current GitHub source, preserved the frozen model and historical predictions, and repaired confirmed implementation, cache-validation, reproduction, plotting and documentation issues. Synthetic CPU regression tests and reanalysis of saved per-image tables run in GitHub Actions; no backbone inference or full dataset training is part of this audit. Code repairs to the historical flip_geo_only ablation intentionally do not reproduce its buggy archived row. New tests distinguish CPU execution of the device path from actual CUDA hardware verification. All original evaluation execution identities are retained; new findings are not relabelled as prospective held-out evidence.

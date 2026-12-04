@@ -252,12 +252,19 @@ def _regions(target, labels):
 def plot_scene(rgb, disparity, valid, depth, path):
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.8), layout="constrained")
     axes[0].imshow(rgb)
-    finite = depth[np.isfinite(depth)]
-    maximum = float(np.percentile(finite, 98)) if finite.size else 1.
+    finite = depth[valid & np.isfinite(depth) & (depth > 0)]
+    minimum, maximum = np.percentile(finite, [2, 98]) if finite.size else (0., 1.)
+    if maximum <= minimum:
+        maximum = minimum + max(abs(float(minimum)) * .01, .01)
+    disparity_cmap = matplotlib.colormaps["viridis"].copy()
+    depth_cmap = matplotlib.colormaps["viridis_r"].copy()
+    disparity_cmap.set_bad("0.7")
+    depth_cmap.set_bad("0.7")
     images = [None,
-              axes[1].imshow(np.ma.masked_where(~valid, disparity), cmap="magma"),
+              axes[1].imshow(np.ma.masked_where(~valid, disparity), cmap=disparity_cmap),
               axes[2].imshow(~valid, cmap="gray", vmin=0, vmax=1),
-              axes[3].imshow(depth, cmap="viridis", vmin=0, vmax=maximum)]
+              axes[3].imshow(np.ma.masked_where(~valid | ~np.isfinite(depth), depth),
+                             cmap=depth_cmap, vmin=minimum, vmax=maximum)]
     for ax, title in zip(axes, ["Left RGB", "Disparity (px)", "Invalid (white)", "Depth (m)"]):
         ax.set_title(title)
         ax.axis("off")
@@ -265,6 +272,21 @@ def plot_scene(rgb, disparity, valid, depth, path):
         fig.colorbar(images[index], ax=axes[index], shrink=.75)
     fig.savefig(path, dpi=160)
     plt.close(fig)
+
+
+def metric_depth_errors(disparity, target, keep, calib):
+    """Metric errors on retained positive-GT pixels, with coverage reported separately."""
+    prediction = disparity_to_depth(disparity, calib["focal"], calib["baseline"], calib["doffs"])
+    truth = disparity_to_depth(target, calib["focal"], calib["baseline"], calib["doffs"])
+    population = np.isfinite(truth) & (truth > 0)
+    selected = population & keep & np.isfinite(prediction) & (prediction > 0)
+    errors = prediction[selected].astype(np.float64) - truth[selected].astype(np.float64)
+    count = int(selected.sum())
+    return {"depth_gt_pixels": int(population.sum()), "depth_retained_pixels": count,
+            "depth_coverage": count / int(population.sum()) if population.any() else np.nan,
+            "z_mae_m": float(np.abs(errors).mean()) if count else np.nan,
+            "z_rmse_m": float(np.sqrt(np.mean(errors ** 2))) if count else np.nan,
+            "z_abs_rel": float(np.mean(np.abs(errors) / truth[selected])) if count else np.nan}
 
 
 def _configuration_plan(configuration, primary, block_size, uniqueness_ratio,
@@ -380,7 +402,7 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
         primary=PRIMARY_CONFIGURATION, block_size=5, uniqueness_ratio=10,
         speckle_window_size=100, speckle_range=2, disp12_max_diff=1,
         mode=None, padding_mode=None, lr_tolerance=1., external_lr=True,
-        no_images=False, benchmark_passes=0):
+        no_images=False, benchmark_passes=0, save_arrays=False, figures_dir=None):
     if limit is not None and limit < 1:
         raise ValueError("limit must be positive, or omitted for all scenes")
     if threads < 1 or benchmark_passes < 0:
@@ -392,8 +414,9 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
     cv2.setNumThreads(threads)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    figures_dir = Path(figures_dir) if figures_dir is not None else output/"figures/stereo"
     if not no_images:
-        (output/"figures/stereo").mkdir(parents=True, exist_ok=True)
+        figures_dir.mkdir(parents=True, exist_ok=True)
     scene_root = Path(data_root)/"MiddEval3/trainingQ"
     folders = sorted(path for path in scene_root.iterdir()
                      if path.is_dir() and (path/"calib.txt").is_file())
@@ -402,7 +425,7 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
     available_scenes = len(folders)
     folders = folders[:limit]
     pairs = [(folder, *load_scene(folder)) for folder in folders]
-    records, regions, paired, sensitivity, hashes = [], [], [], [], {}
+    records, depth_records, regions, paired, sensitivity, hashes = [], [], [], [], [], {}
     for folder, left, right, target, labels, calib in pairs:
         populations = _regions(target, labels)
         gt_valid = populations["all"]
@@ -415,12 +438,15 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
             depth = disparity_to_depth(disparity, calib["focal"], calib["baseline"], calib["doffs"])
             depth[~valid] = np.nan
             predictions[name] = (disparity, valid)
-            destination = output/"arrays"/name
-            destination.mkdir(parents=True, exist_ok=True)
-            for suffix, array in (("disparity", disparity), ("valid", valid), ("depth", depth)):
-                np.save(destination/f"{folder.name}_{suffix}.npy", array)
-                if name == primary:
-                    np.save(output/f"{folder.name}_{suffix}.npy", array)
+            if save_arrays:
+                destination = output/"arrays"/name
+                destination.mkdir(parents=True, exist_ok=True)
+                for suffix, array in (("disparity", disparity), ("valid", valid), ("depth", depth)):
+                    np.save(destination/f"{folder.name}_{suffix}.npy", array)
+                    if name == primary:
+                        np.save(output/f"{folder.name}_{suffix}.npy", array)
+            depth_records.append({"scene": folder.name, "configuration": name,
+                                  **metric_depth_errors(disparity, target, valid, calib)})
             intersection = valid & gt_valid
             counts = region_counts(disparity, target, gt_valid, valid)
             records.append({"scene": folder.name, "configuration": name,
@@ -434,7 +460,7 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
                                 **region_counts(disparity, target, population, valid)})
             if name == primary and not no_images:
                 plot_scene(cv2.cvtColor(left, cv2.COLOR_BGR2RGB), disparity, valid, depth,
-                           output/"figures/stereo"/f"{folder.name}.png")
+                           figures_dir/f"{folder.name}.png")
         reference, reference_keep = predictions[primary]
         for name, (prediction, keep) in predictions.items():
             for region, population in populations.items():
@@ -461,6 +487,10 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
     frame.to_csv(output/"stereo_per_scene.csv", index=False)
     means = frame.groupby("configuration")[["mae_px", "valid_fraction", "cpu_seconds"]].mean()
     means.to_csv(output/"stereo_summary.csv")
+    depth_frame = pd.DataFrame(depth_records)
+    depth_frame.to_csv(output/"stereo_metric_depth_per_scene.csv", index=False)
+    depth_frame.groupby("configuration")[["z_mae_m", "z_rmse_m", "z_abs_rel", "depth_coverage"]].mean().to_csv(
+        output/"stereo_metric_depth_summary.csv")
     pd.DataFrame(regions).to_csv(output/"stereo_regions_per_scene.csv", index=False)
     pd.DataFrame(_region_summary(regions)).to_csv(output/"stereo_regions_summary.csv", index=False)
     pd.DataFrame(paired).to_csv(output/"stereo_paired_populations.csv", index=False)
@@ -474,7 +504,8 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
         "complete_course_set": len(folders) == available_scenes == 15,
         "aggregation": "Equal scene weighting; MAE on valid-prediction/finite-positive-GT intersection; coverage denominator is all finite-positive GT.",
         "region_policy": "Official 255 nonoccluded,128 occluded,0 unknown; descriptive only; main denominator unchanged. Missing optional labels produce all-region diagnostics only.",
-        "arrays": "arrays/<configuration>/<scene>_{disparity,valid,depth}.npy; root-level aliases are the primary method.",
+        "arrays": "arrays/<configuration>/<scene>_{disparity,valid,depth}.npy; root-level aliases are the primary method." if save_arrays else "not saved (enable --save-arrays)",
+        "metric_depth_policy": "Z=f*baseline_m/(disparity+doffs); per-scene errors on LR-retained finite positive GT depth; equal-scene mean. Not a new measurement of the archived results.",
         "source_sha256": _digest(__file__), "input_sha256": hashes}
     (output/"stereo_runtime.json").write_text(json.dumps(runtime, indent=2, allow_nan=False))
     if benchmark_passes:
@@ -488,7 +519,9 @@ def run(data_root, output, limit=None, threads=4, *, configuration="all",
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True)
-    parser.add_argument("--output", "--output-dir", type=Path, default=Path("results"))
+    parser.add_argument("--output", "--output-dir", type=Path, default=Path("outputs/reproduction/part1_stereo"))
+    parser.add_argument("--figures-dir", type=Path, help="Separate directory for scene PNGs")
+    parser.add_argument("--save-arrays", action="store_true", help="Opt in to large disparity/valid/depth arrays")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--max-scenes", type=int, help="Legacy alias: zero means all scenes")
     parser.add_argument("--threads", type=int, default=4)
@@ -518,4 +551,5 @@ if __name__ == "__main__":
         speckle_range=args.speckle_range, disp12_max_diff=args.disp12_max_diff,
         mode=args.mode, padding_mode=args.padding_mode, lr_tolerance=args.lr_tolerance,
         external_lr=not args.no_external_lr, no_images=args.no_images,
-        benchmark_passes=args.benchmark_passes)
+        benchmark_passes=args.benchmark_passes, save_arrays=args.save_arrays,
+        figures_dir=args.figures_dir)

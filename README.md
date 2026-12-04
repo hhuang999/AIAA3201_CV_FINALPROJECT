@@ -35,13 +35,15 @@ Evaluated across all `15` rectified **Middlebury TrainingQ** pairs (`OpenCV 5.0.
 ### Part 2: Monocular Camera Diagnostic & Video Depth Consistency (`results/part2_depth_video/`)
 
 - **Camera Intrinsics Sensitivity (`N=795` NYU Training Split Only)**:
-  - **UniDepthV2 ViT-S** (RGB-only, unknown $K$): `AbsRel = 0.117945`, `RMSE = 0.430373 m`, `delta1 = 0.884173` (training median ratio `0.9561`).
+  - **UniDepthV2 ViT-S** (RGB-only, unknown $K$): `AbsRel = 0.117945`, `RMSE = 0.430373 m`, `delta1 = 0.884173` (training `median(GT / raw) = 0.9561`).
   - **UniDepthV2 ViT-S** (with known ground-truth $K$): `AbsRel = 0.097094`, `RMSE = 0.396178 m`, `delta1 = 0.920460`.
-  - Predicted normalized focal ratio correlates significantly with raw depth scale ratio (`Pearson r = 0.5231`, `p = 4.76e-57`; `Spearman r = 0.4085`, `p = 2.53e-33`; [camera_diagnostic.json](results/part2_depth_video/camera_diagnostic.json)).
+  - Predicted normalized focal ratio correlates significantly with the per-image `median(raw / GT)` scale ratio (training median `1.0459`; the inverse direction of the calibration ratio above; image-level `Pearson r = 0.5231`, `p = 4.76e-57`; `Spearman r = 0.4085`, `p = 2.53e-33`; [camera_diagnostic.json](results/part2_depth_video/camera_diagnostic.json)).
 - **Backbone Compute Profile (NVIDIA A40, [efficiency_summary.csv](results/part2_depth_video/efficiency_summary.csv))**:
   - **UniDepthV2 ViT-S** (`490x644`, internal FP16 autocast): `25.0 ms/img`, `498 MiB` peak allocated.
   - **Depth Anything V2 Small** (`518x924`, FP32): `58.1 ms/frame`, `375 MiB` peak allocated; `70`-frame mean adjacent disparity change `0.103695`.
-  - **Video Depth Anything Small** (`518x924`, FP16 autocast): `61.8 ms/frame`, `2,689 MiB` peak allocated; `70`-frame mean adjacent disparity change `0.103065` (official `davis_rollercoaster.mp4` contains `70` frames total, so `--limit 100` processes all `70` frames; `depthlab.render_video` renders consistent foreground/background separation under [`results/figures/part2_video/`](results/figures/part2_video/video_frame_35.png) and packages `relative_depth_comparison.mp4` and `depth_aware_blur.mp4` into the git-ignored Canvas deliverable `outputs/delivery/depth_results.zip`).
+  - **Video Depth Anything Small** (`518x924`, FP16 autocast): `61.8 ms/frame`, `2,689 MiB` peak allocated; `70`-frame mean adjacent disparity change `0.103065` (official `davis_rollercoaster.mp4` contains `70` frames total, so `--limit 100` processes all `70` frames; `depthlab.render_video` renders consistent foreground/background separation under [`results/figures/part2_video/`](results/figures/part2_video/video_frame_35.png) and packages `relative_depth_comparison.mp4` and `depth_aware_blur.mp4` into the git-ignored Canvas deliverable `outputs/reproduction/delivery/depth_results.zip`).
+
+The video statistic is unaligned normalized frame difference, not an isolated flicker measure: camera/object motion contributes, and the `0.61%` mean difference is small. Each model has its own clip-wise normalization, so a shared `0.55` blur threshold does not imply matched physical focal planes. Boundary halos remain in the archived application; Part 3 metric calibration is not applied to this clip without a metric/camera evaluation protocol.
 
 ![Part 2 Camera Intrinsics Diagnostic & Raw Examples](results/figures/part2_nyu/camera_diagnostic.png)
 
@@ -57,18 +59,21 @@ Single-pass methods share the RGB-only **UniDepthV2 ViT-S** prediction arrays (`
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `raw` (UniDepthV2 ViT-S) | 1-Pass (`1x`) | `0 / 0.0` | 0.117945 | 0.430373 | 0.884173 | 0.114540 | 0.398839 | 0.892293 | `43.04` |
 | `global_scale` | 1-Pass (`1x`) | `1 / 1.0` | 0.105587 | 0.416395 | 0.897421 | 0.102033 | 0.389248 | 0.899513 | `—` |
-| `monotone_spline` | 1-Pass (`1x`) | `6 / 6.0` | 0.103380 | 0.404847 | 0.901091 | 0.100827 | 0.386977 | 0.903253 | `65.02` (CPU post) |
+| `monotone_spline` (RMSE-only) | 1-Pass (`1x`) | `6 / 6.0` | 0.103380 | 0.404847 | 0.901091 | 0.100827 | 0.386977 | 0.903253 | `65.02` (legacy NumPy post) |
 | `geo_focal_3d` (Geometry-Only) | 1-Pass (`1x`) | `25 / 25.0` | 0.092502 | 0.379230 | 0.926687 | 0.086535 | 0.349250 | 0.935017 | `47.75` (CPU post) |
 | `geosem_scale` (Semantic Scale) | 1-Pass (`1x`) | `1688 / 134.3` | 0.087323 | 0.369819 | 0.931481 | **0.082977** | 0.341153 | **0.938765** | `—` |
 | **`geocalib_3d` (Primary)** | **1-Pass (`1x`)** | `5018 / 146.9` | **0.086894** | **0.366619** | **0.932284** | **0.083024** | **0.340792** | **0.938413** | **`46.93`** (`43.04 + 3.89`) |
 | `geocalib_3d_flip` (Flip-TTA Track B) | 2-Pass (`2x`) | `5024 / 150.9` | 0.086697 | 0.366778 | 0.932848 | 0.083189 | **0.339846** | 0.938350 | `92.78` (`87.17 + 5.61`) |
 
+The spline control uses an RMSE-only objective and its recorded latency uses NumPy, whereas joint heads use Torch CPU/GPU paths. These are explicitly different objective/backend controls. `flip_geo_only` in the full technical table is a historical double-flip ablation; current code corrects that wrapper without changing primary-model parameters or substituting fresh scores.
+
 - **10,000-Replicate Test Scene-Cluster Bootstrap (one-sided p-values) (`215` Scenes, [test_paired_bootstrap.csv](results/part3_geocalib/test_paired_bootstrap.csv))**:
   - **`geocalib_3d` vs `monotone_spline`**: `AbsRel +0.017803` (`95% CI [+0.013784, +0.022111]`, `p < 10^-4`), `RMSE +0.046185 m` (`95% CI [+0.034878, +0.058758]`), `delta1 +3.52 pp` (`95% CI [+0.023056, +0.049139]`).
   - **`geocalib_3d` vs `geo_focal_3d`**: `AbsRel +0.003512` (`95% CI [+0.001204, +0.005810]`, `p = 0.0008`), `RMSE +0.008458 m` (`95% CI [+0.003151, +0.013915]`, `p = 0.0011`), `delta1 +0.34 pp` (`95% CI [-0.000169, +0.007285]`, `p = 0.0299`; meanwhile `geosem_scale` achieves `+0.37 pp` with `CI [+0.000340, +0.007501]`, `p = 0.0145`).
   - **2-Pass Flip-TTA Negative Finding**: `geocalib_3d_flip` (`2x` ViT-S passes, `92.78 ms/img`) is statistically indistinguishable from single-pass `geocalib_3d` (`46.93 ms/img`) on `AbsRel` (`-0.000166`, `p = 0.7086`) and `delta1` (`-0.000063`, `p = 0.5210`). Flip-TTA has a slightly lower RMSE point estimate and no reliable gain under the paired bootstrap. We retain single-pass `geocalib_3d` for its lower latency.
-- **Mechanistic Resolution of Left-Tail Focal Bimodality**:
-  - Without semantic disambiguation, predicted focal calibration over-scales close-range false focal alarms (`#839` kitchen counter: `geo_focal_3d` `AbsRel 0.2683 / delta1 0.5125 -> geocalib_3d 0.1699 / 0.9034`) while internal encoder features (`sem_shift = -0.098` on `#839` vs `+0.097` on open-room `#1151`) suppress false alarms and correct open-room scale compression (`#1151`: `0.0929 -> 0.0576`, `delta1 99.57%`).
+- **Spatial-head boundary**: Compared with the simpler `geosem_scale`, the main model has no reliable aggregate test gain under the added [paired scene bootstrap](results/part3_geocalib/audit_semantic_bootstrap.csv). It remains selected by training OOF; the test results do not justify switching models.
+- **Post-hoc Left-Tail Focal Case Analysis**:
+  - Without semantic disambiguation, predicted focal calibration over-scales close-range false focal alarms (`#839` kitchen counter: `geo_focal_3d` `AbsRel 0.2683 / delta1 0.5125 -> geocalib_3d 0.1699 / 0.9034`) (raw `0.0806 / 0.9341`, still better than either calibration) while internal encoder features (`sem_shift = -0.098` on `#839` vs `+0.097` on open-room `#1151`) mitigate false alarms and correct open-room scale compression (`#1151`: `0.0929 -> 0.0576`, `delta1 99.57%`).
 
 ![GeoCalib-3D Dual-Track Ablations and Bootstrap 95% CIs](results/figures/part3_geocalib/fig2_ablation_and_ci.png)
 
@@ -120,13 +125,14 @@ python -m pytest -q --ignore=tests/test_video_recovery.py -k "not shell_defaults
 
 ```bash
 # Optional end-to-end baseline inference & frozen replay (requires local data/, third_party/, outputs/)
-bash scripts/run_baselines.sh data third_party outputs results
-bash scripts/run_evaluation.sh data outputs results/part3_geocalib
+bash scripts/run_baselines.sh data third_party outputs outputs/reproduction
+bash scripts/run_evaluation.sh data outputs outputs/reproduction/part3_geocalib
 
 # Create depth_results.zip from the completed video caches.
 python -m depthlab.render_video --frames outputs/frames \
   --image-predictions outputs/video_image --video-predictions outputs/video_temporal \
-  --results outputs/demo_figures --output outputs/delivery
+  --results outputs/reproduction/figures/part2_video \
+  --metrics-dir outputs/reproduction/part2_depth_video --output outputs/reproduction/delivery
 ```
 
 See [docs/REPRODUCTION.md](docs/REPRODUCTION.md) for dataset/weight setup, individual CLI entrypoints (`--help`), and programmatic inference usage.

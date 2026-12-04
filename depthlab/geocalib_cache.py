@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+from importlib import import_module
+import json
 from pathlib import Path
 import random
 import shutil
@@ -13,6 +16,7 @@ from typing import Any
 import numpy as np
 import torch
 
+from .cache import source_identity
 from .data import nyu_image, open_nyu, splits
 from .geocalib_io import VerifiedCache, file_sha256, load_nyu_rgb_cache, write_json_lf
 from .inference_backend import use_pytorch_attention
@@ -88,30 +92,34 @@ def ensure_unidepth_weights(
     return resolved_hashes
 
 
-def _install_unidepth_shims() -> None:
-    """Install lightweight stdlib/torch shims for unused imports in third_party/UniDepth."""
+@contextmanager
+def _install_unidepth_shims():
+    """Temporarily satisfy unused optional imports without replacing real packages.
+
+    A broken installation (or missing transitive dependency) must raise its
+    original error rather than silently changing the process-wide backend.
+    """
+    injected: dict[str, types.ModuleType] = {}
+
+    def install(name: str, module: types.ModuleType) -> None:
+        if name in sys.modules:
+            raise ImportError(f"Refusing to replace an existing optional module: {name}")
+        injected[name] = module
+        sys.modules[name] = module
+
+    def available(name: str) -> bool:
+        try:
+            import_module(name)
+        except ModuleNotFoundError as exc:
+            if exc.name != name:
+                raise
+            return False
+        return True
+
     def _norm(t: torch.Tensor, mean: Any, std: Any, inplace: bool = False) -> torch.Tensor:
         m = torch.as_tensor(mean, dtype=t.dtype, device=t.device).view(-1, 1, 1)
         s = torch.as_tensor(std, dtype=t.dtype, device=t.device).view(-1, 1, 1)
         return t.sub_(m).div_(s) if inplace else (t - m) / s
-
-    for mod_name in (
-        "torchvision",
-        "torchvision.transforms",
-        "torchvision.transforms.functional",
-        "torchvision.transforms.v2",
-        "torchvision.transforms.v2.functional",
-    ):
-        existing = sys.modules.get(mod_name)
-        if existing is None or not hasattr(existing, "_depthlab_shim"):
-            shim = types.ModuleType(mod_name)
-            shim.normalize = _norm  # type: ignore[attr-defined]
-            shim._depthlab_shim = True  # type: ignore[attr-defined]
-            sys.modules[mod_name] = shim
-    sys.modules["torchvision"].transforms = sys.modules["torchvision.transforms"]  # type: ignore[attr-defined]
-    sys.modules["torchvision.transforms"].functional = sys.modules["torchvision.transforms.functional"]  # type: ignore[attr-defined]
-    sys.modules["torchvision.transforms"].v2 = sys.modules["torchvision.transforms.v2"]  # type: ignore[attr-defined]
-    sys.modules["torchvision.transforms.v2"].functional = sys.modules["torchvision.transforms.v2.functional"]  # type: ignore[attr-defined]
 
     class _TimmShim(types.ModuleType):
         def __getattr__(self, item: str) -> Any:
@@ -121,11 +129,30 @@ def _install_unidepth_shims() -> None:
                 return torch.nn.init.trunc_normal_
             return type(item, (torch.nn.Module,), {})
 
-    for mod_name in ("timm", "timm.models", "timm.models.layers", "timm.layers"):
-        if mod_name not in sys.modules:
-            sys.modules[mod_name] = _TimmShim(mod_name)
-    if "wandb" not in sys.modules:
-        sys.modules["wandb"] = types.ModuleType("wandb")
+    try:
+        if not available("torchvision"):
+            for name in (
+                "torchvision", "torchvision.transforms", "torchvision.transforms.functional",
+                "torchvision.transforms.v2", "torchvision.transforms.v2.functional",
+            ):
+                shim = types.ModuleType(name)
+                shim.normalize = _norm
+                shim._depthlab_shim = True
+                install(name, shim)
+            sys.modules["torchvision"].transforms = sys.modules["torchvision.transforms"]
+            sys.modules["torchvision.transforms"].functional = sys.modules["torchvision.transforms.functional"]
+            sys.modules["torchvision.transforms"].v2 = sys.modules["torchvision.transforms.v2"]
+            sys.modules["torchvision.transforms.v2"].functional = sys.modules["torchvision.transforms.v2.functional"]
+        if not available("timm"):
+            for name in ("timm", "timm.models", "timm.models.layers", "timm.layers"):
+                install(name, _TimmShim(name))
+        if not available("wandb"):
+            install("wandb", types.ModuleType("wandb"))
+        yield
+    finally:
+        for name, module in reversed(list(injected.items())):
+            if sys.modules.get(name) is module:
+                del sys.modules[name]
 
 
 def _load_local_unidepth(source_dir: Path, weights_dir: Path, device_str: str = "cuda"):
@@ -138,15 +165,15 @@ def _load_local_unidepth(source_dir: Path, weights_dir: Path, device_str: str = 
     torch.set_num_threads(4)
     torch.backends.cudnn.benchmark = False
 
-    _install_unidepth_shims()
     src_resolved = str(Path(source_dir).resolve())
     if src_resolved not in sys.path:
         sys.path.insert(0, src_resolved)
-    from unidepth.models import UniDepthV2
+    with _install_unidepth_shims():
+        from unidepth.models import UniDepthV2
 
-    backend = use_pytorch_attention("unidepth")
-    device = torch.device(device_str if (device_str != "cuda" or torch.cuda.is_available()) else "cpu")
-    model = UniDepthV2.from_pretrained(str(Path(weights_dir).resolve())).to(device).eval()
+        backend = use_pytorch_attention("unidepth")
+        device = torch.device(device_str if (device_str != "cuda" or torch.cuda.is_available()) else "cpu")
+        model = UniDepthV2.from_pretrained(str(Path(weights_dir).resolve())).to(device).eval()
     model.interpolation_mode = "bilinear"
     return model, device, backend
 
@@ -186,6 +213,57 @@ def compute_confidence_summary(conf_480x640: np.ndarray) -> np.ndarray:
     )
 
 
+AUX_FILES = (
+    "indices.npy", "cls_tokens.npy", "patch_mean.npy", "patch_std.npy",
+    "depth_feat_stats.npy", "confidence_f16.npy", "confidence_summary.npy",
+)
+FLIP_FILES = (
+    "indices.npy", "depth_flip.npy", "intrinsics_flip.npy",
+    "confidence_flip_f16.npy", "cls_tokens_flip.npy",
+)
+
+
+def _base_cache_identity(base: VerifiedCache) -> dict[str, str]:
+    hashes = base.input_hashes
+    return {
+        "nyu_mat_sha256": hashes["nyu_mat_sha256"],
+        "splits_sha256": hashes["splits_sha256"],
+        "orig_depth_sha256": hashes["depth_npy_sha256"],
+        "orig_intrinsics_sha256": hashes["intrinsics_npy_sha256"],
+        "orig_indices_sha256": hashes["indices_npy_sha256"],
+    }
+
+
+def _verify_feature_manifest(
+    folder: Path, filenames: tuple[str, ...], identity: dict[str, str],
+) -> dict[str, Any]:
+    """Verify every auxiliary file and its binding to the RGB-only base cache.
+
+    Historical manifests have file/weight hashes but no source field. They
+    remain readable without inventing their original source provenance; new
+    builders record the actual checked source identity.
+    """
+    manifest = json.loads((folder / "manifest_cache.json").read_text(encoding="utf-8"))
+    if manifest.get("complete") is not True:
+        raise ValueError(f"Incomplete auxiliary cache: {folder}")
+    for key, expected in identity.items():
+        if manifest.get(key) != expected:
+            raise ValueError(f"Auxiliary cache identity mismatch ({key}): {folder}")
+    if manifest.get("weights_sha256") != PINNED_WEIGHTS:
+        raise ValueError(f"Auxiliary cache weights differ from pinned checkpoint: {folder}")
+    source = manifest.get("source")
+    if source is not None and source != {"revision": UPSTREAM_REVISION, "tracked_source_clean": True}:
+        raise ValueError(f"Auxiliary cache source differs from pinned clean revision: {folder}")
+    hashes = manifest.get("files_sha256", {})
+    for filename in filenames:
+        path = folder / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing auxiliary cache file: {path}")
+        if hashes.get(filename) != file_sha256(path):
+            raise ValueError(f"Auxiliary cache checksum mismatch: {path}")
+    return manifest
+
+
 def build_aux_and_flip_caches(
     data_root: Path,
     source_dir: Path,
@@ -205,28 +283,24 @@ def build_aux_and_flip_caches(
     aux_dir = Path(aux_dir)
     flip_dir = Path(flip_dir)
 
-    mat_sha = file_sha256(data_root / "nyu_depth_v2_labeled.mat")
-    splits_sha = file_sha256(data_root / "splits.mat")
-    orig_depth_sha = file_sha256(orig_pred_dir / "depth.npy")
-    orig_intr_sha = file_sha256(orig_pred_dir / "intrinsics.npy")
-    orig_idx_sha = file_sha256(orig_pred_dir / "indices.npy")
+    source = source_identity(source_dir, UPSTREAM_REVISION)
+    base = load_nyu_rgb_cache(
+        orig_pred_dir, data_root, allowed_split="train", compute_hashes=True, verify_scenes=False,
+    )
+    identity = _base_cache_identity(base)
+    mat_sha = identity["nyu_mat_sha256"]
+    splits_sha = identity["splits_sha256"]
+    orig_depth_sha = identity["orig_depth_sha256"]
+    orig_intr_sha = identity["orig_intrinsics_sha256"]
+    orig_idx_sha = identity["orig_indices_sha256"]
 
     aux_manifest_path = aux_dir / "manifest_cache.json"
     flip_manifest_path = flip_dir / "manifest_cache.json"
     if aux_manifest_path.is_file() and flip_manifest_path.is_file():
-        import json
-
-        aux_m = json.loads(aux_manifest_path.read_text(encoding="utf-8"))
-        flip_m = json.loads(flip_manifest_path.read_text(encoding="utf-8"))
-        if (
-            aux_m.get("complete") is True
-            and flip_m.get("complete") is True
-            and aux_m.get("nyu_mat_sha256") == mat_sha
-            and flip_m.get("nyu_mat_sha256") == mat_sha
-            and aux_m.get("orig_depth_sha256") == orig_depth_sha
-        ):
-            print("Aux & flip caches already complete and verified; skipping GPU rebuild.", flush=True)
-            return {"aux_manifest": aux_m, "flip_manifest": flip_m}
+        aux_m = _verify_feature_manifest(aux_dir, AUX_FILES, identity)
+        flip_m = _verify_feature_manifest(flip_dir, FLIP_FILES, identity)
+        print("Aux & flip caches already complete; all file checksums verified. Skipping rebuild.", flush=True)
+        return {"aux_manifest": aux_m, "flip_manifest": flip_m}
 
     weight_hashes = ensure_unidepth_weights(weights_dir)
     model, device, backend = _load_local_unidepth(source_dir, weights_dir, device_str=device_str)
@@ -385,7 +459,8 @@ def build_aux_and_flip_caches(
 
     rt_aux = {
         "model": "UniDepthV2 ViT-S",
-        "source_revision": UPSTREAM_REVISION,
+        "source_revision": source["revision"],
+        "source": source,
         "device": str(device),
         "gpu_name": torch.cuda.get_device_name(device) if device.type == "cuda" else "CPU",
         "attention_backend": backend,
@@ -398,7 +473,8 @@ def build_aux_and_flip_caches(
     }
     rt_flip = {
         "model": "UniDepthV2 ViT-S Horizontal Flip",
-        "source_revision": UPSTREAM_REVISION,
+        "source_revision": source["revision"],
+        "source": source,
         "device": str(device),
         "gpu_name": torch.cuda.get_device_name(device) if device.type == "cuda" else "CPU",
         "images": n_total,
@@ -408,22 +484,6 @@ def build_aux_and_flip_caches(
     write_json_lf(aux_dir / "runtime_aux.json", rt_aux)
     write_json_lf(flip_dir / "runtime_flip.json", rt_flip)
 
-    aux_files = (
-        "indices.npy",
-        "cls_tokens.npy",
-        "patch_mean.npy",
-        "patch_std.npy",
-        "depth_feat_stats.npy",
-        "confidence_f16.npy",
-        "confidence_summary.npy",
-    )
-    flip_files = (
-        "indices.npy",
-        "depth_flip.npy",
-        "intrinsics_flip.npy",
-        "confidence_flip_f16.npy",
-        "cls_tokens_flip.npy",
-    )
     aux_manifest = {
         "complete": True,
         "nyu_mat_sha256": mat_sha,
@@ -432,7 +492,8 @@ def build_aux_and_flip_caches(
         "orig_intrinsics_sha256": orig_intr_sha,
         "orig_indices_sha256": orig_idx_sha,
         "weights_sha256": weight_hashes,
-        "files_sha256": {f: file_sha256(aux_dir / f) for f in aux_files},
+        "source": source,
+        "files_sha256": {f: file_sha256(aux_dir / f) for f in AUX_FILES},
     }
     flip_manifest = {
         "complete": True,
@@ -442,7 +503,8 @@ def build_aux_and_flip_caches(
         "orig_intrinsics_sha256": orig_intr_sha,
         "orig_indices_sha256": orig_idx_sha,
         "weights_sha256": weight_hashes,
-        "files_sha256": {f: file_sha256(flip_dir / f) for f in flip_files},
+        "source": source,
+        "files_sha256": {f: file_sha256(flip_dir / f) for f in FLIP_FILES},
     }
     write_json_lf(aux_dir / "manifest_cache.json", aux_manifest)
     write_json_lf(flip_dir / "manifest_cache.json", flip_manifest)
@@ -482,20 +544,14 @@ class VerifiedGeoCalibCache:
         self.test_ids = self.base.test_ids
         self.allowed_ids = self.base.allowed_ids
 
-        for req in (
-            self.aux_dir / "cls_tokens.npy",
-            self.aux_dir / "patch_mean.npy",
-            self.aux_dir / "patch_std.npy",
-            self.aux_dir / "depth_feat_stats.npy",
-            self.aux_dir / "confidence_f16.npy",
-            self.aux_dir / "confidence_summary.npy",
-            self.flip_dir / "depth_flip.npy",
-            self.flip_dir / "intrinsics_flip.npy",
-            self.flip_dir / "confidence_flip_f16.npy",
-            self.flip_dir / "cls_tokens_flip.npy",
-        ):
-            if not req.is_file():
-                raise FileNotFoundError(f"Missing GeoCalib-3D cache artifact: {req}")
+        identity = _base_cache_identity(self.base)
+        self.aux_manifest = _verify_feature_manifest(self.aux_dir, AUX_FILES, identity)
+        self.flip_manifest = _verify_feature_manifest(self.flip_dir, FLIP_FILES, identity)
+        for folder in (self.aux_dir, self.flip_dir):
+            indices = np.load(folder / "indices.npy", allow_pickle=False)
+            if (not np.issubdtype(indices.dtype, np.integer)
+                    or not np.array_equal(indices, self.base.indices)):
+                raise ValueError(f"Auxiliary cache indices disagree with RGB cache: {folder}")
 
         self._cls = np.load(self.aux_dir / "cls_tokens.npy", mmap_mode="r", allow_pickle=False)
         self._pat_m = np.load(self.aux_dir / "patch_mean.npy", mmap_mode="r", allow_pickle=False)
@@ -509,13 +565,38 @@ class VerifiedGeoCalibCache:
         self._c_flip = np.load(self.flip_dir / "confidence_flip_f16.npy", mmap_mode="r", allow_pickle=False)
         self._cls_flip = np.load(self.flip_dir / "cls_tokens_flip.npy", mmap_mode="r", allow_pickle=False)
 
+        n = len(self.base.indices)
+        if self._cls.ndim != 2 or self._cls.shape[0] != n or self._cls.shape[1] == 0:
+            raise ValueError("Invalid CLS feature shape")
+        if self._df_stats.ndim != 2 or self._df_stats.shape[0] != n or self._df_stats.shape[1] == 0 or self._df_stats.shape[1] % 2:
+            raise ValueError("Invalid decoder mean/std feature shape")
+        arrays = {
+            "cls_tokens": (self._cls, self._cls.shape),
+            "patch_mean": (self._pat_m, self._cls.shape),
+            "patch_std": (self._pat_s, self._cls.shape),
+            "depth_feat_stats": (self._df_stats, self._df_stats.shape),
+            "confidence": (self._conf, (n, 480, 640)),
+            "confidence_summary": (self._conf_sum, (n, len(CONF_SUMMARY_NAMES))),
+            "depth_flip": (self._d_flip, (n, 480, 640)),
+            "intrinsics_flip": (self._k_flip, (n, 3, 3)),
+            "confidence_flip": (self._c_flip, (n, 480, 640)),
+            "cls_tokens_flip": (self._cls_flip, self._cls.shape),
+        }
+        for name, (array, shape) in arrays.items():
+            if array.shape != shape or not np.issubdtype(array.dtype, np.floating):
+                raise ValueError(f"Invalid {name} array shape/dtype: {array.shape}, {array.dtype}")
         for idx in self.allowed_ids:
             i = int(idx)
-            if not np.isfinite(self._cls[i]).all() or not np.isfinite(self._conf[i]).all():
-                raise ValueError(f"Nonfinite aux values at allowed index {i}")
-            df_i = self._d_flip[i]
-            if not np.isfinite(df_i).all() or not (df_i > 0).all():
-                raise ValueError(f"Nonfinite/nonpositive flip depth at allowed index {i}")
+            for name, (array, _) in arrays.items():
+                if not np.isfinite(array[i]).all():
+                    raise ValueError(f"Nonfinite {name} values at allowed index {i}")
+            if not (self._d_flip[i] > 0).all():
+                raise ValueError(f"Nonpositive flip depth at allowed index {i}")
+            k = self._k_flip[i]
+            if k[0, 0] <= 0 or k[1, 1] <= 0 or not np.allclose(k[2], [0.0, 0.0, 1.0]):
+                raise ValueError(f"Invalid flip intrinsics at allowed index {i}")
+            if (self._pat_s[i] < 0).any() or (self._df_stats[i, self._df_stats.shape[1] // 2:] < 0).any():
+                raise ValueError(f"Negative feature standard deviation at allowed index {i}")
 
         self.hashes: dict[str, str] = dict(self.base.hashes)
         if compute_hashes:
@@ -531,7 +612,8 @@ class VerifiedGeoCalibCache:
                 ("flip_confidence_f16_sha256", self.flip_dir / "confidence_flip_f16.npy"),
                 ("flip_cls_tokens_sha256", self.flip_dir / "cls_tokens_flip.npy"),
             ):
-                self.hashes[tag] = file_sha256(p)
+                manifest = self.aux_manifest if p.parent == self.aux_dir else self.flip_manifest
+                self.hashes[tag] = manifest["files_sha256"][p.name]
 
     def _guard(self, index: int) -> int:
         return self.base._check_index(index)

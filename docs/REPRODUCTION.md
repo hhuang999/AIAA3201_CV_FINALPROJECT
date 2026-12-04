@@ -1,12 +1,12 @@
 # End-to-End Reproduction Guide
 
-All modules in [`depthlab/`](../depthlab/) are self-contained and verify against [`results/manifest.json`](../results/manifest.json). Large datasets (`data/`), pinned upstream repositories (`third_party/`), and cached array outputs (`outputs/`) stay outside Git with explicit SHA-256 checksums.
+The delivered modules and evidence verify against [`results/manifest.json`](../results/manifest.json). Reproduction writes to `outputs/reproduction/` by default so archived `results/` remains intact. Large datasets (`data/`), pinned upstream repositories (`third_party/`), and cached array outputs (`outputs/`) stay outside Git with explicit SHA-256 checksums.
 
 ---
 
 ## 1. Environment & Pinned Inputs
 
-Use Linux + Python 3.10 with [`requirements-reproduction.txt`](../requirements-reproduction.txt) (referencing the pinned PyTorch 2.8 / CUDA 12.8 environment [`requirements-linux-cu128.lock.txt`](../requirements-linux-cu128.lock.txt)) for full backbone GPU reproduction, or an activated Windows Python 3.10+ environment for verification, held-out replay, figure regeneration, and unit tests.
+Use Linux + Python 3.10 with [`requirements-reproduction.txt`](../requirements-reproduction.txt) (referencing the pinned PyTorch 2.8 / CUDA 12.8 environment [`requirements-linux-cu128.lock.txt`](../requirements-linux-cu128.lock.txt)) for full backbone GPU reproduction, or an activated Windows Python 3.10+ environment for manifest verification and the platform-compatible unit tests. Cache writers use POSIX `fcntl`, so Linux is the reference platform for full inference, replay, and cache-backed figure regeneration.
 
 Upstream Git checkouts and local checkpoints are verified by commit revision and SHA-256 digest:
 
@@ -37,40 +37,42 @@ export METRIC_PYTHON=/path/to/reproduction/python
 export VIDEO_PYTHON="$METRIC_PYTHON"
 
 # Extract datasets & verify official NYU splits
-"$METRIC_PYTHON" -m depthlab.prepare --data-root data --output results/part2_depth_video/data_summary.json
+"$METRIC_PYTHON" -m depthlab.prepare --data-root data --output outputs/reproduction/part2_depth_video/data_summary.json
 
-# Part 1: Middlebury 15-scene StereoSGBM ablations + region diagnostics + timing (writes scene PNGs under <output>/figures/stereo/)
-"$METRIC_PYTHON" -m depthlab.stereo --data-root data --output results/part1_stereo
+# Part 1: Stereo ablations, disparity/metric-depth diagnostics, and timing (arrays are opt-in with --save-arrays)
+"$METRIC_PYTHON" -m depthlab.stereo --data-root data --output outputs/reproduction/part1_stereo --figures-dir outputs/reproduction/figures/part1_stereo
 
 # Part 2: RGB-only UniDepthV2 cache, known-K training cache & diagnostic, and DAVIS video models + bokeh render
 "$METRIC_PYTHON" -m depthlab.infer_nyu --data-root data --source third_party/UniDepth --weights data/weights/unidepth_v2_vits14 --output outputs/nyu_rgb
 "$METRIC_PYTHON" -m depthlab.infer_nyu --data-root data --source third_party/UniDepth --weights data/weights/unidepth_v2_vits14 --output outputs/nyu_known --split train --known-intrinsics
-"$METRIC_PYTHON" -m depthlab.diagnose --data-root data --predictions outputs/nyu_rgb --known-predictions outputs/nyu_known --output results/part2_depth_video
+"$METRIC_PYTHON" -m depthlab.diagnose --data-root data --predictions outputs/nyu_rgb --known-predictions outputs/nyu_known --output outputs/reproduction/part2_depth_video
 "$VIDEO_PYTHON" -m depthlab.infer_video --method decode --video data/davis_rollercoaster.mp4 --output outputs/frames
 "$VIDEO_PYTHON" -m depthlab.infer_video --method image --source third_party/Depth-Anything-V2 --weights data/weights/depth_anything_v2_small/depth_anything_v2_vits.pth --frames outputs/frames --output outputs/video_image
 "$VIDEO_PYTHON" -m depthlab.infer_video --method video --source third_party/Video-Depth-Anything --weights data/weights/video_depth_anything_small/video_depth_anything_vits.pth --frames outputs/frames --output outputs/video_temporal
-"$VIDEO_PYTHON" -m depthlab.render_video --frames outputs/frames --image-predictions outputs/video_image --video-predictions outputs/video_temporal --results results/figures/part2_video --output outputs/delivery
+"$VIDEO_PYTHON" -m depthlab.render_video --frames outputs/frames --image-predictions outputs/video_image --video-predictions outputs/video_temporal --results outputs/reproduction/figures/part2_video --metrics-dir outputs/reproduction/part2_depth_video --output outputs/reproduction/delivery
+"$METRIC_PYTHON" -m depthlab.summarize_baselines --outputs outputs --output outputs/reproduction/part2_depth_video
 ```
 
-> **Canvas Deliverable (`depth_results.zip`)**: `depthlab.render_video` automatically writes the git-ignored Canvas archive `outputs/delivery/depth_results.zip`, containing `relative_depth_comparison.mp4` and `depth_aware_blur.mp4` across all `70` frames of `davis_rollercoaster.mp4`.
+> **Canvas Deliverable (`depth_results.zip`)**: `depthlab.render_video` automatically writes the git-ignored Canvas archive `outputs/reproduction/delivery/depth_results.zip`, containing `relative_depth_comparison.mp4` and `depth_aware_blur.mp4` across all `70` frames of `davis_rollercoaster.mp4`.
 
 Or run the bundled shell pipeline directly:
 
 ```bash
-bash scripts/run_baselines.sh data third_party outputs results
+bash scripts/run_baselines.sh data third_party outputs outputs/reproduction
 ```
 
 ---
 
 ## 3. Running & Replaying Part 3 (`GeoCalib-3D`)
 
-The frozen parameter artifact is [`results/part3_geocalib/frozen_geocalib_model.json`](../results/part3_geocalib/frozen_geocalib_model.json) (`SHA-256 = 816f799a82784d86d8985ee255607fa6a7d2806c09c3df423be038654fc14ebd`). It binds dataset/split/cache digests, verified source digests, all `795` training IDs (`test_read: false`), and exact parameters for all `11` locked evaluation methods.
+The frozen parameter artifact is [`results/part3_geocalib/frozen_geocalib_model.json`](../results/part3_geocalib/frozen_geocalib_model.json) (`SHA-256 = 816f799a82784d86d8985ee255607fa6a7d2806c09c3df423be038654fc14ebd`). It binds dataset/split/cache digests, all `795` training IDs (`test_read: false`), and parameters for `11` archived evaluation methods. Its `source_sha256` values were updated after code cleanup and are a compatibility-era source snapshot, **not proof of the exact source used for the original fit**. Legacy `GeoOnlySpec` keys (`ridge_lam`, `ridge_features`) remain in the frozen JSON; current fitting need not reproduce that historical serialization. The artifact stays byte-identical rather than rewriting its history.
 
 ### 3.1 Replay Held-Out 654-Image Evaluation (Zero Retraining)
 
 ```bash
-# Exact SHA-256-verified held-out replay using cached arrays under outputs/
-bash scripts/run_evaluation.sh data outputs results/part3_geocalib
+# Frozen-parameter replay into a fresh directory, using verified caches under outputs/
+# Build semantic/flip caches first if they are not already present (Section 3.2).
+bash scripts/run_evaluation.sh data outputs outputs/reproduction/part3_geocalib
 ```
 
 Equivalent direct Python CLI:
@@ -84,26 +86,50 @@ Equivalent direct Python CLI:
   --frozen-model results/part3_geocalib/frozen_geocalib_model.json \
   --expected-model-sha256 816f799a82784d86d8985ee255607fa6a7d2806c09c3df423be038654fc14ebd \
   --oof-summary results/part3_geocalib/oof_ablation_summary.csv \
-  --output results/part3_geocalib --force
+  --output outputs/reproduction/part3_geocalib
 ```
 
-### 3.2 Optional Auxiliary Cache, Training-Only Diagnosis & Refitting CLIs
+The primary `geocalib_3d` and `geocalib_3d_flip` parameters and formulas are unchanged. The historical `flip_geo_only` wrapper had a second principal-point flip; current code corrects it, so that ablation's fresh metrics should not be expected to reproduce its archived row. The saved benchmark was reused during development; replaying locked parameters is not a new one-shot evaluation. The historical `git_head_at_eval` remains the execution commit, not the latest repository commit.
+
+Runtime outputs are new measurements, not replacements for the separately recorded RTX 4060 full-pipeline peak-memory fields. Use a new output directory for each replay; the script no longer passes `--force`. The archived source provenance and independent profiling fields are preserved in `results/`.
+
+### 3.2 Auxiliary Cache, Training-Only Diagnosis & Refitting CLIs
 
 Inspect `--help` on any module for all flags:
 
 ```bash
 # 1. Extract internal ViT-S semantic features (outputs/nyu_rgb_aux/) & 2-pass horizontal-flip cache (outputs/nyu_rgb_flip/)
-"$METRIC_PYTHON" -m depthlab.geocalib_cache build --help
+"$METRIC_PYTHON" -m depthlab.geocalib_cache build \
+  --data-root data --source third_party/UniDepth --weights data/weights/unidepth_v2_vits14 \
+  --orig-preds outputs/nyu_rgb --aux-out outputs/nyu_rgb_aux --flip-out outputs/nyu_rgb_flip
 
 # 2. Run training-only (795 images) oracle ceiling, CV R^2 & left-tail diagnosis
 "$METRIC_PYTHON" -m depthlab.geocalib_diagnose --help
 
-# 3. Run 5-fold / 4-seed scene-disjoint CV ablation study and/or full-train parameter freeze (795 train only)
+# 3. Canonical-seed 5-fold scene-disjoint CV or full-train parameter fit (795 train only)
 "$METRIC_PYTHON" -m depthlab.geocalib_model --help
 
-# 4. Regenerate pipeline.png, nyu_raw_examples.png, all 5 Part 3 figures, and results/manifest.json
+# 4. Inspect data-backed figure regeneration; table-only mode below needs no predictions
 "$METRIC_PYTHON" -m depthlab.geocalib_figures --help
 ```
+
+### Historical Tables and Current Reproduction Scope
+
+- The delivered four-seed OOF summaries, per-image/fold tables, learning curves, and paired bootstrap records were collected by the original research workflow. The current `run_cv_study` entrypoint reruns canonical-seed CV and writes its own smaller schema; it does **not** reconstruct all six historical OOF tables or the 298-line selection record. Never describe that command as a byte-identical four-seed regeneration.
+- The archived Part 2 A40 runtime JSON files record PyTorch 2.4.1 or 2.1.1+cu121 and their original warmup counts. The lockfile targets the later PyTorch 2.8/CUDA 12.8 reproduction environment; current warmups and dependency versions differ. `depthlab.summarize_baselines` now derives a new efficiency table and provenance from the current runtime logs rather than copying historical timings.
+- The RTX 4060 full-pipeline memory peaks were recorded separately from the cached-postprocessing timer, without a standalone profiling log in this repository. A fresh CPU-only run cannot reproduce those GPU fields; preserving the archived measurement and reporting its scope is preferable to filling missing measurements.
+- Training diagnosis exports now use schema version 2 and compute raw depth-bin errors before reporting `gain_geo_vs_raw`; the old generator erroneously inserted spline-vs-geometry gain there. The current CLI also emits `diag_worst20_geo.csv` and matches the archived `oof_*` oracle labels. Additional current diagnostics are not evidence that an archived CSV was generated by the current source byte for byte.
+- The frozen JSON and historical numeric CSVs are preserved. The independent audit's additional semantic-vs-spatial bootstrap is derived only from stored per-image results, with source hashes and seed in its accompanying provenance; it does not rerun predictions.
+
+Table-derived figures can be regenerated without data downloads or backbone inference:
+
+```bash
+python -m depthlab.geocalib_figures --tables-only \
+  --output-dir outputs/reproduction/figures/part3_geocalib \
+  --figures-root outputs/reproduction/figures
+```
+
+This generates the overview, camera diagnostic, and Part 3 figures 1–4 from saved CSV/JSON. NYU RGB/GT/error panels, stereo images, and the video application require their original datasets and prediction caches; their generator fixes are not a claim that those data-dependent artifacts have been freshly regenerated. The report PDF, Overleaf project, and Canvas packages are separate finalized deliverables and are not modified by this repository audit.
 
 ### 3.3 Direct Programmatic Inference Without Ground Truth
 

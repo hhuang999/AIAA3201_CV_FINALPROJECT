@@ -465,6 +465,18 @@ def _scene_type(name: str) -> str:
     return re.sub(r"_[0-9]+.*$", "", str(name))
 
 
+def best_signal_rows(frame: pd.DataFrame) -> pd.DataFrame:
+    """Select regularization independently for each exploratory residual target."""
+    selected = []
+    for target in ("cv_r2_e_geo_med", "cv_r2_e_geo_absrel",
+                   "cv_r2_e_geo_slope_v", "cv_r2_e_geo_radial"):
+        best = (frame.sort_values(target, ascending=False)
+                .drop_duplicates("feature_block").copy())
+        best.insert(0, "selection_target", target)
+        selected.append(best)
+    return pd.concat(selected, ignore_index=True)
+
+
 def run_diagnosis(
     data_root: Path,
     orig_pred_dir: Path,
@@ -487,6 +499,8 @@ def run_diagnosis(
 
     torch.set_num_threads(2)
     output_dir = Path(output_dir)
+    if any(output_dir.glob("diag_*.csv")):
+        raise FileExistsError("Diagnostic products exist; choose a fresh reproduction directory")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     cache = load_geocalib_cache(orig_pred_dir, aux_dir, flip_dir, data_root, allowed_split="train", compute_hashes=False)
@@ -570,8 +584,8 @@ def run_diagnosis(
         geo_m = geo_scores.mean(axis=0)
         oracle_names = [
             "raw",
-            "monotone_spline",
-            "geo_focal_3d",
+            "oof_monotone_spline",
+            "oof_geo_focal_3d",
             "geo_oracle_med_scalar",
             "geo_oracle_absrel_scalar",
             "geo_oracle_rmse_scalar",
@@ -683,6 +697,7 @@ def run_diagnosis(
             for lo, hi in zip(DEPTH_BINS, DEPTH_BINS[1:]):
                 b_mask = valid & (gt_c >= lo) & (gt_c < hi)
                 if b_mask.any():
+                    m_raw = metrics(clip_depth(raw_full[CROP]), gt_c, b_mask)
                     m_sp = metrics(oof_spline[row][CROP], gt_c, b_mask)
                     m_g = metrics(oof_geo[row][CROP], gt_c, b_mask)
                     m_gf = metrics(oof_geo_flip_pass[row][CROP], gt_c, b_mask)
@@ -691,6 +706,7 @@ def run_diagnosis(
                             "row": row,
                             "lower_m": lo,
                             "upper_m": hi,
+                            "raw_abs_rel": float(m_raw[0]),
                             "spline_abs_rel": float(m_sp[0]),
                             "geo_abs_rel": float(m_g[0]),
                             "geo_flip_abs_rel": float(m_gf[0]),
@@ -816,6 +832,8 @@ def run_diagnosis(
         lt_full_df = pd.concat([lt_df, disc_pool], axis=1)
         lt_sub = lt_full_df[lt_full_df["f_tilde"] < 0.75].sort_values("f_tilde")
         write_csv_lf(output_dir / "diag_left_tail.csv", lt_sub)
+        write_csv_lf(output_dir / "diag_worst20_geo.csv",
+                     lt_df.sort_values("geo_abs_rel", ascending=False).head(20))
 
         lt_bin = lt_sub[lt_sub["regime"].isin(["true_collapse", "false_alarm"])]
         y_collapse = (lt_bin["regime"] == "true_collapse").to_numpy()
@@ -868,22 +886,19 @@ def run_diagnosis(
                     "group_type": "depth_bin",
                     "name": f"[{lo:g},{hi:g})m",
                     "count": int(len(grp)),
-                    "raw_abs_rel": np.nan,
+                    "raw_abs_rel": float(grp["raw_abs_rel"].mean()),
                     "geo_abs_rel": float(grp["geo_abs_rel"].mean()),
                     "geo_flip_abs_rel": float(grp["geo_flip_abs_rel"].mean()),
-                    "gain_geo_vs_raw": float(grp["spline_abs_rel"].mean() - grp["geo_abs_rel"].mean()),
+                    "gain_geo_vs_raw": float(grp["raw_abs_rel"].mean() - grp["geo_abs_rel"].mean()),
                     "gain_flip_vs_geo": float(grp["geo_abs_rel"].mean() - grp["geo_flip_abs_rel"].mean()),
                 }
             )
         write_csv_lf(output_dir / "diag_scene_breakdown.csv", pd.DataFrame(scene_rows))
 
-    best_r2_per_block = (
-        r2_df.sort_values("cv_r2_e_geo_med", ascending=False)
-        .groupby("feature_block", as_index=False)
-        .first()
-        .sort_values("cv_r2_e_geo_med", ascending=False)
-    )
+    best_r2_per_block = best_signal_rows(r2_df)
     summary_payload = {
+        "schema_version": 2,
+        "schema_note": "Current reproduction adds raw depth-bin errors and per-target ridge selection; historical diagnostics retain their original schema.",
         "split": "official795_training_only",
         "test_read": False,
         "images": int(n),
@@ -909,7 +924,7 @@ def run_diagnosis(
         oracle_df.to_markdown(index=False, floatfmt=".6f"),
         "",
         "## 2. Best 5-Fold Scene-CV R^2 Predicting Post-Geometry Residual Error",
-        best_r2_per_block[["feature_block", "track", "raw_dims", "pca_k", "ridge_lam", "cv_r2_e_geo_med", "cv_r2_e_geo_absrel", "cv_r2_e_geo_slope_v", "cv_r2_e_geo_radial"]].to_markdown(index=False, floatfmt=".4f"),
+        best_r2_per_block[["selection_target", "feature_block", "track", "raw_dims", "pca_k", "ridge_lam", "cv_r2_e_geo_med", "cv_r2_e_geo_absrel", "cv_r2_e_geo_slope_v", "cv_r2_e_geo_radial"]].to_markdown(index=False, floatfmt=".4f"),
         "",
     ]
     write_text_lf(output_dir / "DIAGNOSIS.md", "\n".join(md_lines) + "\n")
@@ -922,7 +937,7 @@ def main() -> None:
     parser.add_argument("--orig-preds", type=Path, required=True)
     parser.add_argument("--aux-dir", type=Path, required=True)
     parser.add_argument("--flip-dir", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("results/part3_geocalib"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/reproduction/part3_diagnosis"))
     args = parser.parse_args()
     run_diagnosis(args.data_root, args.orig_preds, args.aux_dir, args.flip_dir, args.output)
 
