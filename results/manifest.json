@@ -1,6 +1,6 @@
 {
   "schema": "aiaa3201_project_manifest",
-  "file_count": 145,
+  "file_count": 150,
   "files": [
     {
       "path": ".github/workflows/verify.yml",
@@ -9,13 +9,13 @@
     },
     {
       "path": "AI_USE_AND_PROMPTS.txt",
-      "bytes": 16272,
-      "sha256": "acd8dc7f6238440d8a932b5c22aea2da538bb9039312e6aa04d0511fed5bfa7d"
+      "bytes": 17179,
+      "sha256": "e4a1e73f666ffe6540c9c9638bf0e6c87fe3f9f1e2065cf9d2768d619edc7eec"
     },
     {
       "path": "README.md",
-      "bytes": 15073,
-      "sha256": "623cd30e7778aa83065d19a2f6b547f9346983b96482281063403ef66f0e3874"
+      "bytes": 16163,
+      "sha256": "17b8d3709307d7e36323cda7401c1d7f559f8f20768049f10db71b4b8f97f16b"
     },
     {
       "path": "depthlab/__init__.py",
@@ -129,8 +129,8 @@
     },
     {
       "path": "docs/COLLABORATOR_AUDIT_RESOLUTION.md",
-      "bytes": 8678,
-      "sha256": "b8563d19e74edf298caad8bba81329e271aef6b5576de0c3f3e5eeb1147690d0"
+      "bytes": 9917,
+      "sha256": "3f1ea72f179f5fc1ac279dbe1338b7bfe77b1cb5471808a24859980ec8bf3c7a"
     },
     {
       "path": "docs/PART3_GEOCALIB.md",
@@ -139,8 +139,8 @@
     },
     {
       "path": "docs/REPRODUCTION.md",
-      "bytes": 13788,
-      "sha256": "deda355b002c1d73ebd1155809bbb55a0063956c581dc31e0ee4307a3d75443b"
+      "bytes": 14237,
+      "sha256": "4038bc5cfedf08be8c881ec5cd93d493ae0eed324140a1df95697ea84b6fe4ea"
     },
     {
       "path": "requirements-linux-cu128.lock.txt",
@@ -154,78 +154,78 @@
     },
     {
       "path": "results/figures/part1_stereo/Adirondack.png",
-      "bytes": 628754,
-      "sha256": "382cb2e3b2f2d5abc9cf3297e8a70d328f28ed3a6bf3d3e60d2c32f82d27e5e5"
+      "bytes": 1815589,
+      "sha256": "4333833e25f5fec3b0292b9aee5bbaef5d3a8dfdb7a247873d231260a7bace8c"
     },
     {
       "path": "results/figures/part1_stereo/ArtL.png",
-      "bytes": 599080,
-      "sha256": "6566d3cc9b3bb2e2fb4e64ff60ef150764a8e06af548661f0227ce9e7a2a789e"
+      "bytes": 1829266,
+      "sha256": "25ab37a29ae480055361b232bae0c00bfb6343e2d0a04055ad7e61c4823020a5"
     },
     {
       "path": "results/figures/part1_stereo/Jadeplant.png",
-      "bytes": 673112,
-      "sha256": "c62ee92cac50b3c7d6dbfac4e39969b28db6a1104765c8c706992fd4b345af9e"
+      "bytes": 2053149,
+      "sha256": "9eaf824d036cade3db59861541c26e6bff60c95ab918455b6a58e307d5184108"
     },
     {
       "path": "results/figures/part1_stereo/Motorcycle.png",
-      "bytes": 670297,
-      "sha256": "fc32694e20e3204fedf55da079fa2247c4e035cc573e5710c581b5db40d8bbc2"
+      "bytes": 2009554,
+      "sha256": "240933d6418229047db4006a3b49486615a2d87e8bf4706fe318c9c065df8d19"
     },
     {
       "path": "results/figures/part1_stereo/MotorcycleE.png",
-      "bytes": 690864,
-      "sha256": "fa3fc35476a461719743df6abebad3be97454c0f95a37ef88c42b532f7946e42"
+      "bytes": 2121589,
+      "sha256": "e41a3306cf52f1aa31bfdbfa098d737092b57410ab403e1c61d75498a399f3ea"
     },
     {
       "path": "results/figures/part1_stereo/Piano.png",
-      "bytes": 645500,
-      "sha256": "653007c111d32323aa03df7bdd04c5a0ffd085f3294ed3cfdaffe8cf42d6975f"
+      "bytes": 1884112,
+      "sha256": "2d302907e3329a73be60a2c0ed3ba28ce346b915ae76f6c6c600b3ca8c81d73a"
     },
     {
       "path": "results/figures/part1_stereo/PianoL.png",
-      "bytes": 601109,
-      "sha256": "9b5831fd44c4385926becaa4cd169509a661d5c3b6a01e5536b90bb84f29b8f7"
+      "bytes": 1770489,
+      "sha256": "72afcb8eef70398b9818440223ff2514e028585d2f62278af583b44d6868e0a6"
     },
     {
       "path": "results/figures/part1_stereo/Pipes.png",
-      "bytes": 662003,
-      "sha256": "c73b12b8c0687aa6257ddcf4c4cb4c4f5b69023a6bc331c3ba1114acf151cd0f"
+      "bytes": 1973483,
+      "sha256": "c61d88092879f31235a3b65597b1512268c5cbb0081da5d7dfd79251c824d2e9"
     },
     {
       "path": "results/figures/part1_stereo/Playroom.png",
-      "bytes": 660474,
-      "sha256": "d81e3e2cdbfb3f602c7a8fffd31ddd0d90c06d92ce510ae97e9402e1c13e7049"
+      "bytes": 1952814,
+      "sha256": "709a63cdb2efef923c97b33974e1b901f01b8bf2d15d6fd1dca29e0ec940ae64"
     },
     {
       "path": "results/figures/part1_stereo/Playtable.png",
-      "bytes": 701157,
-      "sha256": "f4e77c815c8065491eda9ac395e35c27e36513a3a22088adc627ec4114f36bf9"
+      "bytes": 2066161,
+      "sha256": "70c7928f5f4ea228561f0252a0a83806d04590e46fca45d043ca9c3069c24699"
     },
     {
       "path": "results/figures/part1_stereo/PlaytableP.png",
-      "bytes": 675345,
-      "sha256": "473aada612371ced1978e12272f290892ef77363468dc4a48e76c375f4b253a3"
+      "bytes": 2036062,
+      "sha256": "b3a8e7488493d9d1a60ac250f2e0dcd9ae6286932823a9ecf07b4b059fe43ecd"
     },
     {
       "path": "results/figures/part1_stereo/Recycle.png",
-      "bytes": 554269,
-      "sha256": "6d199916c331657f941200b61d75222b582a9937029cdb2edb45b95fd7f6723b"
+      "bytes": 1583340,
+      "sha256": "d69cdedaafca0887a3963546617e0f9e6a4f5519f1f570183b03676a6fca144b"
     },
     {
       "path": "results/figures/part1_stereo/Shelves.png",
-      "bytes": 645912,
-      "sha256": "d1899a749087ea36a545a0a9e88121c2e33ef0b31204fe6a634aedff8db058c7"
+      "bytes": 1954810,
+      "sha256": "3c66ea0ced49d1b6187acac0b04b31da322f2c0dff5f6a41c11ea9fc81bce6ae"
     },
     {
       "path": "results/figures/part1_stereo/Teddy.png",
-      "bytes": 697021,
-      "sha256": "ce48c302590f9b5407297f0d3b7e02abb172b5ea70bb10698f166673ddb7af21"
+      "bytes": 1979800,
+      "sha256": "b1b4c0840a9149498ba72a44e044beb3b39ae770dc4f694ec1fdfa417558ce34"
     },
     {
       "path": "results/figures/part1_stereo/Vintage.png",
-      "bytes": 561388,
-      "sha256": "d498d621e6b3b1fc6b302b6227e3b78c43df9f7e8856aad0c95247ed8a2ff684"
+      "bytes": 1711097,
+      "sha256": "03ba9ba2d524f8b380efb05043c4e594cd4dae4e5e8940e469dfd198a613f6f8"
     },
     {
       "path": "results/figures/part2_nyu/camera_diagnostic.png",
@@ -313,9 +313,34 @@
       "sha256": "ab202a87b5b4388d1076f774ec66934f7e8bacc9db507b4ca15f3671d2e98fe4"
     },
     {
+      "path": "results/part1_stereo/audit_stereo_per_scene.csv",
+      "bytes": 5454,
+      "sha256": "e8b6b94dc3c46a3d69c92d37760f27f94725b9cc2dc3bcc7f586422758c030ea"
+    },
+    {
+      "path": "results/part1_stereo/audit_stereo_replay.json",
+      "bytes": 1310,
+      "sha256": "08c7080df34c30734c84dd2514eb4022a4ac9ca7b967a2c1e97718f0e6383922"
+    },
+    {
+      "path": "results/part1_stereo/audit_stereo_runtime.json",
+      "bytes": 9144,
+      "sha256": "4ab26788f3792fd5f9984a1f371d26f260e139586d0bd6c71b668bbde5418a8b"
+    },
+    {
       "path": "results/part1_stereo/disparity_sensitivity.csv",
       "bytes": 2020,
       "sha256": "58b10948162fafb758b1e3836e7424bf3661028b3bf33813b8d7968c0fadfa3f"
+    },
+    {
+      "path": "results/part1_stereo/stereo_metric_depth_per_scene.csv",
+      "bytes": 5240,
+      "sha256": "cdb34dfca74aced9b7872abb876832721f008e2d4b0d3c993cb7129337917f03"
+    },
+    {
+      "path": "results/part1_stereo/stereo_metric_depth_summary.csv",
+      "bytes": 329,
+      "sha256": "218272e03572c7bf532d022df50a76e9da8eafc4f44f87ef15417c32f862db1a"
     },
     {
       "path": "results/part1_stereo/stereo_paired_populations.csv",

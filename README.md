@@ -32,6 +32,16 @@ Evaluated across all `15` rectified **Middlebury TrainingQ** pairs (`OpenCV 5.0.
 
 ![Part 1 Stereo Reconstruction Example (Motorcycle)](results/figures/part1_stereo/Motorcycle.png)
 
+The 4 December cloud replay verified all 75 original input hashes and reproduced the 45 scene/configuration disparity rows (maximum MAE difference `2.22e-16 px`). It additionally measures metric-depth errors via the supplied calibration; the original disparity tables and hardware timings remain preserved.
+
+| Configuration | Z-MAE (m) | Z-RMSE (m) | Z-AbsRel | Valid GT coverage |
+| :--- | ---: | ---: | ---: | ---: |
+| `reflect_3way` | 0.04670 | 0.16117 | 0.016262 | 74.33% |
+| `reflect_hh4` | 0.04398 | 0.15693 | 0.015184 | 74.64% |
+| `unpad_3way` | 0.04644 | 0.15517 | 0.015974 | 62.20% |
+
+These are equal-scene means over each method's retained valid predictions; their different coverage prevents interpreting the errors as a common-pixel ranking. See the [new depth summary](results/part1_stereo/stereo_metric_depth_summary.csv), [per-scene values](results/part1_stereo/stereo_metric_depth_per_scene.csv), and [input/parity receipt](results/part1_stereo/audit_stereo_replay.json). Refreshed figures use valid-pixel P2–P98 depth limits, near-bright colors and gray invalid pixels.
+
 ---
 
 ### Part 2: Monocular Camera Diagnostic & Video Depth Consistency (`results/part2_depth_video/`)

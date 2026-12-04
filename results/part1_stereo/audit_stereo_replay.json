@@ -1,0 +1,28 @@
+{
+  "scope": "Fresh cloud CPU replay of unchanged stereo matching; no neural inference or model training.",
+  "archived_input_hashes_verified": 75,
+  "archives": [
+    {
+      "url": "https://vision.middlebury.edu/stereo/submit3/zip/MiddEval3-data-Q.zip",
+      "sha256": "a1411f283b523541e0d2e8b3a1dd6618974a0e539aea0122490791a041fffc09"
+    },
+    {
+      "url": "https://vision.middlebury.edu/stereo/submit3/zip/MiddEval3-GT0-Q.zip",
+      "sha256": "489b6a4015951a3c865aa54c0f37dcb648b5d0efad8019264e22499cef35ca45"
+    }
+  ],
+  "scenes": 15,
+  "configurations": 3,
+  "opencv": "5.0.0",
+  "source_sha256": "3fd23960ae8ce8167767c5eff93b66cff7e361729d38d6899f8d595ea4a4ad76",
+  "max_abs_difference_from_archived_disparity_metrics": {
+    "mae_px": 2.220446049250313e-16,
+    "valid_fraction": 5.551115123125783e-17,
+    "valid_pixels": 0.0,
+    "gt_pixels": 0.0,
+    "good1_yield": 5.551115123125783e-17
+  },
+  "metric_depth_policy": "Z=f*baseline_m/(disparity+doffs); per-scene errors on LR-retained finite positive GT depth; equal-scene mean. Not a new measurement of the archived results.",
+  "timing_policy": "Cloud timing is not a replacement for historical hardware measurements.",
+  "plot_policy": "Fresh depth plots use valid-pixel P2/P98, reversed viridis (near bright), and gray invalid pixels."
+}

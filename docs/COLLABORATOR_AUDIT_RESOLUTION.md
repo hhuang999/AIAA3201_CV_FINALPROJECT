@@ -36,6 +36,10 @@ Thus the added spatial field has no reliable aggregate test advantage over seman
 
 ## Reproduce the audit evidence
 
+[Cloud verification run 47354389309](https://github.com/hhuang999/AIAA3201_CV_FINALPROJECT/actions/runs/47354389309) completed successfully on code revision `9c7fabe1050f322a3d8bad131aad1dcdacbe9ef1`: **182 tests passed; 6 actual-CUDA cases skipped** on the CPU runner. The upstream DAV2 test and old-versus-current primary forward comparison executed. The cloud archive SHA-256 is `44d3638ce88c40913a8c20dc4a6ee315bbaeefe9721c8a4870275f2f3fbc9c77`. It also verifies all 49 pre-audit numerical files byte for byte. Subsequent artifact publication updates the manifest separately.
+
+The actual stereo replay verified **75 input hashes**, **15 training scenes × 3 configurations**, and all five archived disparity/coverage measures. Maximum MAE discrepancy was `2.22e-16 px`; valid-pixel and GT-pixel counts match exactly. The new `stereo_metric_depth_*` files and `audit_stereo_*` records preserve the newly measured depth errors and cloud provenance separately from original timings. All 15 stereo PNGs were rerendered at 300 DPI; representative Teddy, PianoL and Motorcycle panels were inspected for contrast, labels and invalid-mask separation. Repository figures 1–5 and the corrected application panel were also visually inspected.
+
 ```bash
 python -m depthlab.verify --manifest results/manifest.json
 python -m pytest -q -ra
