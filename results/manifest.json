@@ -1,6 +1,6 @@
 {
   "schema": "aiaa3201_project_manifest",
-  "file_count": 136,
+  "file_count": 145,
   "files": [
     {
       "path": ".github/workflows/verify.yml",
@@ -104,8 +104,8 @@
     },
     {
       "path": "depthlab/prepare.py",
-      "bytes": 3038,
-      "sha256": "bb6323f7b44b47cb458d361c3b5a88e94da5688b61c72bcaad90ec0c32d1a890"
+      "bytes": 3051,
+      "sha256": "379d2a1dbae2c219b305cf88da555d96235b7868d23c2ad1a8659c1434cba06d"
     },
     {
       "path": "depthlab/render_video.py",
@@ -115,7 +115,7 @@
     {
       "path": "depthlab/stereo.py",
       "bytes": 30605,
-      "sha256": "377171ae07d23fa19728ddcd3d12b8ce10cdf771de21b022330340c06f8952b9"
+      "sha256": "3fd23960ae8ce8167767c5eff93b66cff7e361729d38d6899f8d595ea4a4ad76"
     },
     {
       "path": "depthlab/summarize_baselines.py",
@@ -229,8 +229,8 @@
     },
     {
       "path": "results/figures/part2_nyu/camera_diagnostic.png",
-      "bytes": 134223,
-      "sha256": "334149418c43d2b848a71b040ca10aeff30e51a899719e3ecdd165bffe932c42"
+      "bytes": 370732,
+      "sha256": "8cf79b45ccb54b80c23c9244234ff7b5f2ab07c6e826b575592068386f72bf93"
     },
     {
       "path": "results/figures/part2_nyu/nyu_raw_examples.png",
@@ -239,18 +239,18 @@
     },
     {
       "path": "results/figures/part2_video/application_frame_00.png",
-      "bytes": 474315,
-      "sha256": "22f05d95d2c9a259d2690f30c017f407ac429d7291c6e085c25876b5cb5ec025"
+      "bytes": 467577,
+      "sha256": "af71ad0a3590239b0a60002c0e29e5fc4191ac4e4419ff70a5f7d69a1ad9eb51"
     },
     {
       "path": "results/figures/part2_video/application_frame_35.png",
-      "bytes": 532982,
-      "sha256": "a48c12e07588976a862f2ad6040fe405c7db950e54a9ffe7df38a3155021fee8"
+      "bytes": 526216,
+      "sha256": "9aa62770be801380dca0b6f1a2f16e9effa694d3dbadf102855b17c004869973"
     },
     {
       "path": "results/figures/part2_video/application_frame_69.png",
-      "bytes": 576817,
-      "sha256": "e983e1c2e65160aebd9407b90c08aeaa86ab96f651bd8cf4fd6ad322c6c9aa2f"
+      "bytes": 569933,
+      "sha256": "2bb25a4cea45e44c80675f276eda22e5807b24e8a0bedc42a5daed857d15a888"
     },
     {
       "path": "results/figures/part2_video/video_adjacent_frames.png",
@@ -284,33 +284,33 @@
     },
     {
       "path": "results/figures/part3_geocalib/fig1_architecture_and_oracles.png",
-      "bytes": 481389,
-      "sha256": "427cca2833e29451931e12d84e99139681f4e185109c811016ddcb0312375446"
+      "bytes": 543278,
+      "sha256": "6ae30cd1f64de6df4519e15dc16c79c202a49a9c7d776a26a3cb089cc56518fd"
     },
     {
       "path": "results/figures/part3_geocalib/fig2_ablation_and_ci.png",
-      "bytes": 700940,
-      "sha256": "4c46b58296aa56c599c21e044758bf29cce46554d8613fb7c34fb75c94feee07"
+      "bytes": 776113,
+      "sha256": "e9f944e2f5f251d51a18deb0899e8bf72ff46060958b81fae5a38e61c6521edf"
     },
     {
       "path": "results/figures/part3_geocalib/fig3_mechanism_and_spatial_bias.png",
-      "bytes": 635196,
-      "sha256": "99edd7b7e24206209336b4896479a09bb9169c7e7bc9af8406cf51063633b2ca"
+      "bytes": 705259,
+      "sha256": "ad79b8bfc247ec02eade9f99d18be16a5e52b73e6226e6e247432dc4032b53a5"
     },
     {
       "path": "results/figures/part3_geocalib/fig4_depth_bins_learning_curve_pareto.png",
-      "bytes": 703098,
-      "sha256": "bcb381edfbe425a89bec23ab764c445a067cec91196dc3f4bb1b1d76bba5d063"
+      "bytes": 776886,
+      "sha256": "fe93e5bbeb4bb3569f353f0f3565fa438e010af49ded43575f76839a05cd5a65"
     },
     {
       "path": "results/figures/part3_geocalib/fig5_qualitative_and_failure_cases.png",
-      "bytes": 6805079,
-      "sha256": "f0e6617a37197024d7dd1ef128dbd94e82e46068c1fa0520897f23611089a581"
+      "bytes": 6711890,
+      "sha256": "1aab9bd9198436373e9ee58c1743347ced65a7dd43904892191d560b9036d19a"
     },
     {
       "path": "results/figures/pipeline.png",
-      "bytes": 410243,
-      "sha256": "907c84716859a646f2af02ec1e20b2911f1d097af58cc8cf37070a0b70c0d74a"
+      "bytes": 462872,
+      "sha256": "ab202a87b5b4388d1076f774ec66934f7e8bacc9db507b4ca15f3671d2e98fe4"
     },
     {
       "path": "results/part1_stereo/disparity_sensitivity.csv",
@@ -433,6 +433,46 @@
       "sha256": "5537d506c61a3dc1d797010892563daa6d899033345fbf957931939e68471007"
     },
     {
+      "path": "results/part3_geocalib/audit_application_frame_00_footer.json",
+      "bytes": 787,
+      "sha256": "0d3bce14a508f46697a8449f2f690245ec11afdf43fc5d93cdd3ffdf887abf48"
+    },
+    {
+      "path": "results/part3_geocalib/audit_application_frame_35_footer.json",
+      "bytes": 788,
+      "sha256": "25775d1f68e1c38a3985db197884c068bcaaed88e5f1de1f49694003df0a5120"
+    },
+    {
+      "path": "results/part3_geocalib/audit_application_frame_69_footer.json",
+      "bytes": 788,
+      "sha256": "8fe4185ba313fc2dc47113f66837a754231922fb180abccb6f7fc17c9a53c634"
+    },
+    {
+      "path": "results/part3_geocalib/audit_fig5_display_correction.json",
+      "bytes": 907,
+      "sha256": "d48ddca21759a5d09afdd31d4f6c4b482110bb54c7e27087c8d732865fc11b22"
+    },
+    {
+      "path": "results/part3_geocalib/audit_preserved_evidence.json",
+      "bytes": 9190,
+      "sha256": "90669b473bf1832e2d405009e90f0f2be484b8630139c84c121adcaf8786abdb"
+    },
+    {
+      "path": "results/part3_geocalib/audit_saved_results_receipt.json",
+      "bytes": 609,
+      "sha256": "08e4f0159ae4eaaa2df437b70bb697cc08eea62ff886454e2bf7390cfdbf3eff"
+    },
+    {
+      "path": "results/part3_geocalib/audit_semantic_bootstrap.csv",
+      "bytes": 437,
+      "sha256": "a64629f2533ebaa9538f86c666c023af43050519736758abf9c618dcf41e0c95"
+    },
+    {
+      "path": "results/part3_geocalib/audit_semantic_change_counts.csv",
+      "bytes": 180,
+      "sha256": "6e330e9eb000d837c6f12e015bf4da4bf7c00bb542b904b614aea2207fea1e67"
+    },
+    {
       "path": "results/part3_geocalib/cv_selection_report.json",
       "bytes": 10225,
       "sha256": "65441ba29526cc354a8529b92978f7c7a1b24f7c560db1d062924fbb44428fe3"
@@ -508,6 +548,11 @@
       "sha256": "e26968120a7a846addb0f4987e55f8d582c5501a201c157481b8137f77f72e3d"
     },
     {
+      "path": "results/part3_geocalib/posthoc_low_focal_cases.csv",
+      "bytes": 233004,
+      "sha256": "64cce6c20b13491030b7cd4934b4d3c3594f29197e917ee217bdeb618ecf55ba"
+    },
+    {
       "path": "results/part3_geocalib/runtime_overhead.json",
       "bytes": 1755,
       "sha256": "ff7163344922439b38035455407df21c8b67e4bcb1e35417fc0819ac595a3629"
@@ -569,8 +614,8 @@
     },
     {
       "path": "scripts/audit_stereo_reproduction.py",
-      "bytes": 4026,
-      "sha256": "de3788f20e78a8693848acdcfb0664fca44f1d18378dc71e01cfe99645c6f35b"
+      "bytes": 4226,
+      "sha256": "0df8b05af73b8bc035c868a49493bc6791386961cbae7f840d930dc80c9969fd"
     },
     {
       "path": "scripts/repair_archived_figure_labels.py",

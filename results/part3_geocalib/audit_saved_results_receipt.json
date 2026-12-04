@@ -1,0 +1,18 @@
+{
+  "schema": "saved_table_posthoc_audit_v1",
+  "scope": "reused benchmark; post-hoc analysis only",
+  "new_predictions": false,
+  "new_training": false,
+  "bootstrap_seed": 20261111,
+  "replicates": 10000,
+  "interval": "two-sided percentile 95%",
+  "p_value": "one-sided empirical fraction <= 0",
+  "case_selection": {
+    "explicit_ids": null,
+    "default_rule": "f_tilde < 0.75"
+  },
+  "sources": {
+    "test_per_image.csv": "0e774e99f60e14eb048babf91d9474af66321e1ef81fc8f08f61067f2649a344",
+    "test_mechanism_diagnostics.csv": "48569765288a43c5e48a19cd20b0187e1bfafb35e7b6c675df8de133598ca9da"
+  }
+}

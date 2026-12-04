@@ -1,0 +1,252 @@
+{
+  "source_commit": "fb1f46fa448cef87e4442e7366fb186c77596b80",
+  "verified_files": 49,
+  "files": [
+    {
+      "path": "results/part1_stereo/disparity_sensitivity.csv",
+      "sha256": "58b10948162fafb758b1e3836e7424bf3661028b3bf33813b8d7968c0fadfa3f",
+      "bytes": 2020
+    },
+    {
+      "path": "results/part1_stereo/stereo_paired_populations.csv",
+      "sha256": "44432362d9a242f0a3d6ff3fc7ba56ec10a6f656c7a6e0483a28074988f00286",
+      "bytes": 37797
+    },
+    {
+      "path": "results/part1_stereo/stereo_per_scene.csv",
+      "sha256": "0b89dc7207af2636620282f0c2e981ce713639adf9d54cb98a40ca410ca7f82f",
+      "bytes": 5460
+    },
+    {
+      "path": "results/part1_stereo/stereo_regions_per_scene.csv",
+      "sha256": "8897e18a72886b364d1e893300a0d4d0d1b43198452ee97be457e3984ba5ce6f",
+      "bytes": 18808
+    },
+    {
+      "path": "results/part1_stereo/stereo_regions_summary.csv",
+      "sha256": "26450d1f54cf5ac7cc262b743e15ed7eee519e7f556bdd5976bfd18ec0bb2736",
+      "bytes": 1661
+    },
+    {
+      "path": "results/part1_stereo/stereo_runtime.json",
+      "sha256": "97b25a8f20275f44c843c137fb3e5c37339adab961ee3ffb61501acdaac1eb3b",
+      "bytes": 9029
+    },
+    {
+      "path": "results/part1_stereo/stereo_summary.csv",
+      "sha256": "64dbd38b42fc074f514b96d0250164574f09184e293f534f4ebf50533697af16",
+      "bytes": 258
+    },
+    {
+      "path": "results/part2_depth_video/camera_diagnostic.json",
+      "sha256": "b6e4121b18ce1dd2ffb5a592495ce0eafbe7c39b34b3cab39f2161ff68a00ac8",
+      "bytes": 324
+    },
+    {
+      "path": "results/part2_depth_video/camera_diagnostic_per_image.csv",
+      "sha256": "ab83bada2233aad72256d168e9f4b4e9320c69d309824effefc2eb3d3960d185",
+      "bytes": 45053
+    },
+    {
+      "path": "results/part2_depth_video/camera_diagnostic_scores.csv",
+      "sha256": "781c792801734d4430fc737911697dd41a6434291a17494ca9c5e64472c9f829",
+      "bytes": 119672
+    },
+    {
+      "path": "results/part2_depth_video/camera_diagnostic_summary.csv",
+      "sha256": "bda64243975ae7315b58cbd0aaa6aa64612e2e94c016578975ea82d6578ba377",
+      "bytes": 229
+    },
+    {
+      "path": "results/part2_depth_video/data_summary.json",
+      "sha256": "09988faac2f7f41b694177b8f90a9192aeae9d255c3046c2011eaf5ef0b5ece0",
+      "bytes": 460
+    },
+    {
+      "path": "results/part2_depth_video/efficiency_summary.csv",
+      "sha256": "6d2de196ae0e1f01acc3b2549d4837bcbdbc7ef42d4182f4771b67fbbeebd123",
+      "bytes": 541
+    },
+    {
+      "path": "results/part2_depth_video/runtime/nyu_known.json",
+      "sha256": "debd4c198337d4ca27bcc24a06e38d345b96659034d14f90eddcf1334ab7639d",
+      "bytes": 582
+    },
+    {
+      "path": "results/part2_depth_video/runtime/nyu_known_timing.csv",
+      "sha256": "c53867cbd618b71aaf1d1a3c43d9f41e847ce03b90299dee4bad20d8faa80a50",
+      "bytes": 36909
+    },
+    {
+      "path": "results/part2_depth_video/runtime/nyu_rgb.json",
+      "sha256": "9ad2d496d8a6243c9a924c430f1492ecf5611d750d7bc2277e5a4bd53b5347c0",
+      "bytes": 583
+    },
+    {
+      "path": "results/part2_depth_video/runtime/nyu_rgb_timing.csv",
+      "sha256": "abf3b21cb61c9d1e050713e03f162fedb2c4e16b772ea86227e7c84da6278075",
+      "bytes": 66495
+    },
+    {
+      "path": "results/part2_depth_video/runtime/video_image.json",
+      "sha256": "15f952f5d779876b001598bb3cdfee669ccc3696540175c659edebed0287e5b9",
+      "bytes": 605
+    },
+    {
+      "path": "results/part2_depth_video/runtime/video_image_timing.csv",
+      "sha256": "52931660b7688ba0d774b951fc099934ac6ff2af170579312b622c58766a69b1",
+      "bytes": 1627
+    },
+    {
+      "path": "results/part2_depth_video/runtime/video_temporal.json",
+      "sha256": "6e6b4796b7d6b34c2129790255cb02fea96c73bac35e68c93a5115421fbe34f9",
+      "bytes": 637
+    },
+    {
+      "path": "results/part2_depth_video/runtime/video_temporal_timing.csv",
+      "sha256": "ccaeca31aa87b28d8e24c7080e1c67d9fa88d51db8d0c29d965c03a3f1fd6758",
+      "bytes": 1614
+    },
+    {
+      "path": "results/part2_depth_video/video_adjacent_change.csv",
+      "sha256": "4044840afb0a21c6ebe09792ffde3bb69c564de60573e3c7dee7b81c7b6a7305",
+      "bytes": 4273
+    },
+    {
+      "path": "results/part2_depth_video/video_change_summary.csv",
+      "sha256": "37bf533b82009bdf6e488ce680b78d544bc62500758169e2608eac74dce7dc04",
+      "bytes": 84
+    },
+    {
+      "path": "results/part2_depth_video/video_display.json",
+      "sha256": "5537d506c61a3dc1d797010892563daa6d899033345fbf957931939e68471007",
+      "bytes": 235
+    },
+    {
+      "path": "results/part3_geocalib/cv_selection_report.json",
+      "sha256": "65441ba29526cc354a8529b92978f7c7a1b24f7c560db1d062924fbb44428fe3",
+      "bytes": 10225
+    },
+    {
+      "path": "results/part3_geocalib/diag_left_tail.csv",
+      "sha256": "eb68ead0c1c884baa357175e064d6b95f9aceb42fd7cf01def6f7adf3b98b8d6",
+      "bytes": 61865
+    },
+    {
+      "path": "results/part3_geocalib/diag_left_tail_discriminators.csv",
+      "sha256": "fcddecbc936497a547fdfdba857e2c1011d8d6bec8c65b4a2696251a9118536a",
+      "bytes": 8666
+    },
+    {
+      "path": "results/part3_geocalib/diag_oracles.csv",
+      "sha256": "b8d5e47a67d0cd9d87d4ad079c84b9a8782f75ce8646d4c07654f4c29c04b52c",
+      "bytes": 2349
+    },
+    {
+      "path": "results/part3_geocalib/diag_scene_breakdown.csv",
+      "sha256": "5295efa31f20faf3c3934e4767d418727968519ab8ade9a6db06d891ad35270a",
+      "bytes": 3224
+    },
+    {
+      "path": "results/part3_geocalib/diag_signal_r2.csv",
+      "sha256": "1038863cfb22091e3fe8cd320d57571a905b57e83c99bc72833ff9ab43081c9e",
+      "bytes": 4128
+    },
+    {
+      "path": "results/part3_geocalib/diag_worst20_geo.csv",
+      "sha256": "34f89cd034e2399db69affc8b6d1b67fc96178b0f5cb69e18062c10fb9f0ae39",
+      "bytes": 4497
+    },
+    {
+      "path": "results/part3_geocalib/frozen_geocalib_model.json",
+      "sha256": "816f799a82784d86d8985ee255607fa6a7d2806c09c3df423be038654fc14ebd",
+      "bytes": 607838
+    },
+    {
+      "path": "results/part3_geocalib/generalization_gap.csv",
+      "sha256": "1cae0d6920d9ceae3ec9ff9b4a3b1858e3ca8490f555b60d9aec1afe96a4178e",
+      "bytes": 5923
+    },
+    {
+      "path": "results/part3_geocalib/oof_ablation_summary.csv",
+      "sha256": "532a780b45e6b41e5a9ab4628b6ad6130a53b9b2e0bc2e8eb86488107ab2672f",
+      "bytes": 11156
+    },
+    {
+      "path": "results/part3_geocalib/oof_fold_breakdown.csv",
+      "sha256": "af70a57f1ca4f4d91ba41692d930353cef04a937900323402199d9d0a69c63b1",
+      "bytes": 23433
+    },
+    {
+      "path": "results/part3_geocalib/oof_learning_curve.csv",
+      "sha256": "f66d5e8d9e1f20fdf56479c8d8f573f8469f92f58a6c622946dcca4ad9964493",
+      "bytes": 3653
+    },
+    {
+      "path": "results/part3_geocalib/oof_multiseed_stability.csv",
+      "sha256": "e2975f30356921474ebf50b128a32893395826f81302ff8989ffb40fdd6b4d18",
+      "bytes": 8830
+    },
+    {
+      "path": "results/part3_geocalib/oof_paired_bootstrap.csv",
+      "sha256": "faef9bb1191fbe102db107e3343beeaf85a94db580e3c3e89e7ebc983390b948",
+      "bytes": 12009
+    },
+    {
+      "path": "results/part3_geocalib/oof_per_image.csv",
+      "sha256": "e26968120a7a846addb0f4987e55f8d582c5501a201c157481b8137f77f72e3d",
+      "bytes": 797587
+    },
+    {
+      "path": "results/part3_geocalib/runtime_overhead.json",
+      "sha256": "ff7163344922439b38035455407df21c8b67e4bcb1e35417fc0819ac595a3629",
+      "bytes": 1755
+    },
+    {
+      "path": "results/part3_geocalib/test_change_counts.csv",
+      "sha256": "7f31c7e86f01f300a5042b7f458ad744b450ae360d291543fa87f543e4bd5436",
+      "bytes": 1566
+    },
+    {
+      "path": "results/part3_geocalib/test_depth_bins.csv",
+      "sha256": "fe9999fa4e4c0eaebc92b2e45977950365fdc153e8981fe554f9594622b3b1b5",
+      "bytes": 5173
+    },
+    {
+      "path": "results/part3_geocalib/test_left_tail_case_audit.csv",
+      "sha256": "626667b640a07287916aad5f2969de1ba78f0af70cd155983586930b5424b859",
+      "bytes": 8766
+    },
+    {
+      "path": "results/part3_geocalib/test_mechanism_diagnostics.csv",
+      "sha256": "48569765288a43c5e48a19cd20b0187e1bfafb35e7b6c675df8de133598ca9da",
+      "bytes": 299313
+    },
+    {
+      "path": "results/part3_geocalib/test_paired_bootstrap.csv",
+      "sha256": "f36046c54f4806d8455c6963939f552883f6e85b21f2b29fb8ddd71bdf65e6bc",
+      "bytes": 8655
+    },
+    {
+      "path": "results/part3_geocalib/test_per_image.csv",
+      "sha256": "0e774e99f60e14eb048babf91d9474af66321e1ef81fc8f08f61067f2649a344",
+      "bytes": 651682
+    },
+    {
+      "path": "results/part3_geocalib/test_representative_cases.csv",
+      "sha256": "6aa2c11f687045e7335a8100bb3387d43d4f41357e511f00714aa9d72561e5d6",
+      "bytes": 8334
+    },
+    {
+      "path": "results/part3_geocalib/test_spatial_residuals.json",
+      "sha256": "7d577b8fcbd09a86ca638d9d0a9e862f96e69a6b2c97a938126f5988d0fdebcc",
+      "bytes": 141428
+    },
+    {
+      "path": "results/part3_geocalib/test_summary.csv",
+      "sha256": "a53d042839d08d4a941b59612673eae470a6dbda19dd389fc37727c6e8bd5a45",
+      "bytes": 3269
+    }
+  ],
+  "receipt_exception": "Only test-evaluation provenance wording was corrected; its original execution commit remains unchanged."
+}

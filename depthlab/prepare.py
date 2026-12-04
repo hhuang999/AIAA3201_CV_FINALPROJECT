@@ -56,6 +56,6 @@ def prepare(root, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("results/part2_depth_video/data_summary.json"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/reproduction/part2_depth_video/data_summary.json"))
     args = parser.parse_args()
     prepare(args.data_root, args.output)

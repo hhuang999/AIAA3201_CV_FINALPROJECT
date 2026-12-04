@@ -270,7 +270,7 @@ def plot_scene(rgb, disparity, valid, depth, path):
         ax.axis("off")
     for index in (1, 3):
         fig.colorbar(images[index], ax=axes[index], shrink=.75)
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 

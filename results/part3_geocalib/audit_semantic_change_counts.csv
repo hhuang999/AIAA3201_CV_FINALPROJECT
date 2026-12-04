@@ -1,0 +1,2 @@
+reference,candidate,all_better,all_worse,mixed_or_tied,unchanged,abs_rel_improved,rmse_improved,delta1_improved,total_images
+geosem_scale,geocalib_3d,201,148,305,0,327,361,355,654

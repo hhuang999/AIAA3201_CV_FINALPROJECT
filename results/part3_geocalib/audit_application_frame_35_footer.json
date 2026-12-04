@@ -1,0 +1,20 @@
+{
+  "source_commit": "fb1f46fa448cef87e4442e7366fb186c77596b80",
+  "source_path": "results/figures/part2_video/application_frame_35.png",
+  "source_sha256": "a48c12e07588976a862f2ad6040fe405c7db950e54a9ffe7df38a3155021fee8",
+  "output_sha256": "9aa62770be801380dca0b6f1a2f16e9effa694d3dbadf102855b17c004869973",
+  "dimensions_wh_unchanged": [
+    1920,
+    424
+  ],
+  "replaced_footer_rectangle_xyxy": [
+    0,
+    396,
+    1920,
+    424
+  ],
+  "original_pixels_preserved_outside_footer": 760320,
+  "outside_footer_pixel_equality": true,
+  "footer": "Background blur: normalized focus 0.55; independent ranges, not a common metric plane. Frame 36/70, 24 FPS",
+  "scope": "Display-only footer correction; RGB/blur/header pixels unchanged; no inference, evaluation or blur modification."
+}

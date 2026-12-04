@@ -27,7 +27,11 @@ def main():
         url = f"https://vision.middlebury.edu/stereo/submit3/zip/{filename}"
         path = root / filename
         if not path.exists():
-            with urllib.request.urlopen(url, timeout=90) as response, path.open("wb") as stream:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0",
+                "Referer": "https://vision.middlebury.edu/stereo/submit3/",
+            })
+            with urllib.request.urlopen(request, timeout=90) as response, path.open("wb") as stream:
                 while chunk := response.read(1024 * 1024):
                     stream.write(chunk)
         archives.append({"url": url, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})

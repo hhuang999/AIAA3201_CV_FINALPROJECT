@@ -1,0 +1,29 @@
+{
+  "source_commit": "fb1f46fa448cef87e4442e7366fb186c77596b80",
+  "source_path": "results/figures/part3_geocalib/fig5_qualitative_and_failure_cases.png",
+  "source_sha256": "f0e6617a37197024d7dd1ef128dbd94e82e46068c1fa0520897f23611089a581",
+  "output_sha256": "1aab9bd9198436373e9ee58c1743347ced65a7dd43904892191d560b9036d19a",
+  "original_dimensions_wh": [
+    3831,
+    3157
+  ],
+  "output_dimensions_wh": [
+    3831,
+    3367
+  ],
+  "replaced_title_rectangle_xyxy": [
+    28,
+    65,
+    622,
+    102
+  ],
+  "original_pixels_preserved_outside_title": 12072489,
+  "outside_title_pixel_equality": true,
+  "added_legend": {
+    "colormap": "turbo",
+    "vmin_m": 0.5,
+    "vmax_m": 6.0,
+    "source": "archived plot_fig5_qualitative_and_failure_cases GT imshow constants"
+  },
+  "scope": "Display-only label and legend correction; original scientific panel pixels unchanged; no inference or evaluation."
+}
