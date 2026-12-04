@@ -1,6 +1,6 @@
 {
   "schema": "aiaa3201_project_manifest",
-  "file_count": 135,
+  "file_count": 136,
   "files": [
     {
       "path": ".github/workflows/verify.yml",
@@ -14,8 +14,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 14867,
-      "sha256": "fb3de31a3fb3d10438cae88a1165cebd8f5aa271fa942cb18746673693af930a"
+      "bytes": 15073,
+      "sha256": "623cd30e7778aa83065d19a2f6b547f9346983b96482281063403ef66f0e3874"
     },
     {
       "path": "depthlab/__init__.py",
@@ -126,6 +126,11 @@
       "path": "depthlab/verify.py",
       "bytes": 1756,
       "sha256": "4119026700188bb0a96aa48f8ee22581cde11543f912b8f24e7b48a6fa21c60f"
+    },
+    {
+      "path": "docs/COLLABORATOR_AUDIT_RESOLUTION.md",
+      "bytes": 8678,
+      "sha256": "b8563d19e74edf298caad8bba81329e271aef6b5576de0c3f3e5eeb1147690d0"
     },
     {
       "path": "docs/PART3_GEOCALIB.md",
@@ -609,8 +614,8 @@
     },
     {
       "path": "tests/test_audit_model.py",
-      "bytes": 8245,
-      "sha256": "a42713e69f573af9f3e83e64b78a9d076d5612e59eeac1df95a1c7fc8803c438"
+      "bytes": 8574,
+      "sha256": "05374f14c90bcb8544c2614d8bef60cb5124514409c155387cb8f1d48fd664d6"
     },
     {
       "path": "tests/test_audit_orchestration.py",

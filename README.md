@@ -8,6 +8,8 @@ Self-contained codebase, numerical evaluations, and 300-DPI figures for the **AI
 
 Quick navigation: [Dependencies](requirements-reproduction.txt) | [Data and checkpoints](docs/REPRODUCTION.md#1-environment--pinned-inputs) | [Run and verify](#verification--running) | [Part 3 details](docs/PART3_GEOCALIB.md) | [AI assistance record](AI_USE_AND_PROMPTS.txt) | [Unified manifest](results/manifest.json)
 
+The [4 December collaborator-audit resolution](docs/COLLABORATOR_AUDIT_RESOLUTION.md) lists the verified repairs, preserved numerical evidence, new post-hoc analysis, and limits of the cloud verification.
+
 ![AIAA 3201 Full Project Pipeline](results/figures/pipeline.png)
 
 ---
